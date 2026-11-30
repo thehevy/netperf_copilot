@@ -101,6 +101,7 @@ char nettest_omni_id[]="\
 #endif /* NOSTDLIBH */
 
 #include <assert.h>
+#include <math.h>
 
 #ifndef WIN32
 #include <sys/socket.h>
@@ -2787,7 +2788,7 @@ void
 print_omni_csv()
 {
 
-  int i,j,k,buflen,vallen;
+  int i,j,k,hdr_buflen,val_buflen,vallen;
 
   char *hdr1 = NULL;
   char *val1 = NULL;
@@ -2798,12 +2799,31 @@ print_omni_csv()
   char delimiter = ',';  /* Can be made configurable later */
   int print_headers = csv_header_printed ? 0 : 1;  /* Print headers only once */
 
-  buflen = 0;
+  /* Size header and value buffers independently; headers and CSV escaping
+     frequently exceed numeric tot_line_len widths. */
+  hdr_buflen = 1;
+  val_buflen = 1;
   for (i = 0; i < NETPERF_MAX_BLOCKS; i++) {
     for (j = 0;
 	 ((j < NETPERF_OUTPUT_MAX) &&
 	  (output_list[i][j] != OUTPUT_END));
 	 j++) {
+      if (print_headers) {
+	int has_hdr = 0;
+	for (k = 0; ((k < 4) &&
+		     (NULL !=
+		      netperf_output_source[output_list[i][j]].line[k]) &&
+		     (strcmp("",netperf_output_source[output_list[i][j]].line[k]))); k++) {
+	  csv_escape_field(escaped, sizeof(escaped),
+			   netperf_output_source[output_list[i][j]].line[k],
+			   delimiter);
+	  hdr_buflen += (int)strlen(escaped) + 1;
+	  has_hdr = 1;
+	}
+	if (!has_hdr)
+	  hdr_buflen += 1;
+      }
+
       if ((netperf_output_source[output_list[i][j]].format != NULL) &&
 	  (netperf_output_source[output_list[i][j]].display_value != NULL)) {
 	vallen =
@@ -2815,23 +2835,26 @@ print_omni_csv()
 		  netperf_output_enum_to_str(j),
 		  netperf_output_source[output_list[i][j]].format);
 	  fflush(where);
+	  vallen = 0;
 	}
-	vallen += 1; /* forget not the terminator */
+	if (netperf_output_source[output_list[i][j]].output_type == NETPERF_TYPE_CHAR) {
+	  csv_escape_field(escaped, sizeof(escaped), tmpval, delimiter);
+	  vallen = (int)strlen(escaped);
+	}
+	vallen += 1; /* delimiter / terminator */
+	if (vallen > netperf_output_source[output_list[i][j]].tot_line_len)
+	  netperf_output_source[output_list[i][j]].tot_line_len = vallen;
+	val_buflen += netperf_output_source[output_list[i][j]].tot_line_len;
       }
-      else
+      else {
 	vallen = 0;
-
-      if (vallen >
-	  netperf_output_source[output_list[i][j]].tot_line_len)
-	netperf_output_source[output_list[i][j]].tot_line_len = vallen;
-
-      buflen +=
-	netperf_output_source[output_list[i][j]].tot_line_len;
+	val_buflen += 2;
+      }
     }
   }
 
-  if (print_headers) hdr1 = malloc(buflen + 1);
-  val1 = malloc(buflen + 1);
+  if (print_headers) hdr1 = malloc(hdr_buflen + 1);
+  val1 = malloc(val_buflen + 1);
 
   if (((hdr1 == NULL) && (print_headers)) ||
       (val1 == NULL)) {
@@ -2840,8 +2863,8 @@ print_omni_csv()
     exit(-1);
   }
 
-  if (print_headers) memset(hdr1,' ',buflen + 1);
-  memset(val1,' ',buflen + 1);
+  if (print_headers) memset(hdr1,' ',hdr_buflen + 1);
+  memset(val1,' ',val_buflen + 1);
 
   /* ostensibly, we now "know" that we have enough space in all our
      strings, and we have spaces where we want them etc */
@@ -2998,6 +3021,16 @@ extern char *find_interface_slot(char *interface_name);
 extern void find_system_info(char **system_model, char **cpu_model, int *cpu_frequency);
 #endif
 
+static void
+fprint_json_float_or_null(FILE *fp, double val)
+{
+  if (isfinite(val)) {
+    fprintf(fp, "%.2f", val);
+  } else {
+    fprintf(fp, "null");
+  }
+}
+
 void
 print_omni_json()
 {
@@ -3035,13 +3068,17 @@ print_omni_json()
   fprintf(where, "    \"timestamp\": \"%s\",\n", timestamp);
   fprintf(where, "    \"hostname\": \"%s\",\n", hostname);
   fprintf(where, "    \"zerocopy_enabled\": %s,\n", use_zerocopy ? "true" : "false");
-  fprintf(where, "    \"local_active_cpu_util\": %.2f,\n", lib_local_cpu_stats.active_cpu_util);
-  fprintf(where, "    \"local_active_cpu_count\": %d,\n", lib_local_cpu_stats.active_cpu_count);
-  fprintf(where, "    \"remote_active_cpu_util\": %.2f,\n", lib_remote_cpu_stats.active_cpu_util);
-  fprintf(where, "    \"remote_active_cpu_count\": %d,\n", lib_remote_cpu_stats.active_cpu_count);
-  fprintf(where, "    \"local_softirq_pct\": %.2f,\n", lib_local_cpu_stats.cpu_swintr);
-  fprintf(where, "    \"local_irq_pct\": %.2f,\n", lib_local_cpu_stats.cpu_irq);
-  fprintf(where, "    \"local_cpu_exec\": %d,\n", local_cpu_exec);
+  fprintf(where, "    \"local_active_cpu_util\": ");
+  fprint_json_float_or_null(where, lib_local_cpu_stats.active_cpu_util);
+  fprintf(where, ",\n    \"local_active_cpu_count\": %d,\n", lib_local_cpu_stats.active_cpu_count);
+  fprintf(where, "    \"remote_active_cpu_util\": ");
+  fprint_json_float_or_null(where, lib_remote_cpu_stats.active_cpu_util);
+  fprintf(where, ",\n    \"remote_active_cpu_count\": %d,\n", lib_remote_cpu_stats.active_cpu_count);
+  fprintf(where, "    \"local_softirq_pct\": ");
+  fprint_json_float_or_null(where, lib_local_cpu_stats.cpu_swintr);
+  fprintf(where, ",\n    \"local_irq_pct\": ");
+  fprint_json_float_or_null(where, lib_local_cpu_stats.cpu_irq);
+  fprintf(where, ",\n    \"local_cpu_exec\": %d,\n", local_cpu_exec);
   fprintf(where, "    \"local_cpu_migrations\": %d,\n", local_cpu_migrations);
   fprintf(where, "    \"remote_cpu_exec\": %d", remote_cpu_exec);
 

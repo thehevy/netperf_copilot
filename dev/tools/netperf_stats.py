@@ -152,58 +152,78 @@ class AdvancedStatistics:
         margin = t_crit * std_err
         return (mean - margin, mean + margin)
     
+    _T_TABLE_90 = (
+        6.314, 2.920, 2.353, 2.132, 2.015, 1.943, 1.895, 1.860, 1.833, 1.812,
+        1.796, 1.782, 1.771, 1.761, 1.753, 1.746, 1.740, 1.734, 1.729, 1.725,
+        1.721, 1.717, 1.714, 1.711, 1.708, 1.706, 1.703, 1.701, 1.699, 1.697,
+    )
+    _T_TABLE_95 = (
+        12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228,
+        2.201, 2.179, 2.160, 2.145, 2.131, 2.120, 2.110, 2.101, 2.093, 2.086,
+        2.080, 2.074, 2.069, 2.064, 2.060, 2.056, 2.052, 2.048, 2.045, 2.042,
+    )
+    _T_TABLE_99 = (
+        63.657, 9.925, 5.841, 4.604, 4.032, 3.707, 3.499, 3.355, 3.250, 3.169,
+        3.106, 3.055, 3.012, 2.977, 2.947, 2.921, 2.898, 2.878, 2.861, 2.845,
+        2.831, 2.819, 2.807, 2.797, 2.787, 2.779, 2.771, 2.763, 2.756, 2.750,
+    )
+
     @staticmethod
-    def _t_critical(df: int, confidence: float) -> float:
-        """Get t-critical value for given degrees of freedom and confidence level
-        
-        Approximations for common confidence levels.
-        For production with scipy: scipy.stats.t.ppf((1 + confidence) / 2, df)
-        """
-        alpha = (1 - confidence) / 2
-        
-        # T-critical value lookup table (two-tailed)
-        if confidence >= 0.98:  # 99% CI
-            if df >= 30:
-                return 2.750
-            elif df >= 20:
-                return 2.845
-            elif df >= 15:
-                return 2.947
-            elif df >= 10:
-                return 3.169
-            elif df >= 5:
-                return 4.032
-            else:
-                return 5.841
-        elif confidence >= 0.94:  # 95% CI
-            if df >= 30:
-                return 2.042
-            elif df >= 20:
-                return 2.086
-            elif df >= 15:
-                return 2.131
-            elif df >= 10:
-                return 2.228
-            elif df >= 5:
-                return 2.571
-            else:
-                return 4.303
-        elif confidence >= 0.89:  # 90% CI
-            if df >= 30:
-                return 1.697
-            elif df >= 20:
-                return 1.725
-            elif df >= 15:
-                return 1.753
-            elif df >= 10:
-                return 1.812
-            elif df >= 5:
-                return 2.015
-            else:
-                return 2.920
-        else:
-            # Fallback to z-score
-            return 1.96
+    def _norm_ppf(p: float) -> float:
+        """Acklam rational approximation for standard normal inverse CDF (0 < p < 1)."""
+        if p <= 0.0 or p >= 1.0:
+            raise ValueError(f"Probability must be in (0, 1), got {p}")
+        a = (-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02,
+             1.383577518672690e+02, -3.066479806614716e+01, 2.506628277459239e+00)
+        b = (-5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02,
+             6.680131188771972e+01, -1.328068155288572e+01)
+        c = (-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e+00,
+             -2.549732539343734e+00, 4.374664141464968e+00, 2.938163982698783e+00)
+        d = (7.784695709041462e-03, 3.224671290700398e-01,
+             2.445134137142996e+00, 3.754408661907416e+00)
+        plow = 0.02425
+        if p < plow:
+            q = math.sqrt(-2.0 * math.log(p))
+            return (((((c[0]*q + c[1])*q + c[2])*q + c[3])*q + c[4])*q + c[5]) / (
+                (((d[0]*q + d[1])*q + d[2])*q + d[3])*q + 1.0)
+        if p > 1.0 - plow:
+            q = math.sqrt(-2.0 * math.log(1.0 - p))
+            return -(((((c[0]*q + c[1])*q + c[2])*q + c[3])*q + c[4])*q + c[5]) / (
+                (((d[0]*q + d[1])*q + d[2])*q + d[3])*q + 1.0)
+        q = p - 0.5
+        r = q * q
+        return (((((a[0]*r + a[1])*r + a[2])*r + a[3])*r + a[4])*r + a[5]) * q / (
+            ((((b[0]*r + b[1])*r + b[2])*r + b[3])*r + b[4])*r + 1.0)
+
+    @classmethod
+    def _t_critical(cls, df: int, confidence: float) -> float:
+        """Return exact two-tailed Student's t critical value for df=1..30 or Cornish-Fisher approximation."""
+        dof = max(1, int(df))
+        if 1 <= dof <= 30:
+            if abs(confidence - 0.99) < 1e-6:
+                return cls._T_TABLE_99[dof - 1]
+            if abs(confidence - 0.95) < 1e-6:
+                return cls._T_TABLE_95[dof - 1]
+            if abs(confidence - 0.90) < 1e-6:
+                return cls._T_TABLE_90[dof - 1]
+
+        p = min(0.999999, max(0.500001, (1.0 + confidence) / 2.0))
+        if dof == 1:
+            return math.tan(math.pi * (p - 0.5))
+        if dof == 2:
+            return (2.0 * p - 1.0) / math.sqrt(2.0 * p * (1.0 - p))
+
+        z = cls._norm_ppf(p)
+        z3 = z ** 3
+        z5 = z3 * z * z
+        z7 = z5 * z * z
+        t_val = (
+            z
+            + (z3 + z) / (4.0 * dof)
+            + (5.0 * z5 + 16.0 * z3 + 3.0 * z) / (96.0 * dof * dof)
+            + (3.0 * z7 + 19.0 * z5 + 17.0 * z3 - 15.0 * z) / (384.0 * (dof ** 3))
+        )
+        return round(t_val, 3)
     
     @staticmethod
     def _bootstrap_confidence_interval(values: List[float], confidence: float,

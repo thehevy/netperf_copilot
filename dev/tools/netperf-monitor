@@ -416,7 +416,7 @@ class NetperfMonitor:
         proc = subprocess.Popen(
             cmd,
             stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
             text=True,
             bufsize=1
         )
@@ -424,44 +424,109 @@ class NetperfMonitor:
         monitor.running = True
         
         # Start display in separate thread
-        display_thread = threading.Thread(target=self.display.start)
+        display_thread = threading.Thread(target=self.display.start, daemon=True)
         display_thread.start()
         
-        # Parse output
+        # Parse output (supports legacy 'Interim result' and OMNI -M 'NETPERF_INTERIM_RESULT[i]')
+        parse_state: Dict[str, Any] = {}
         try:
             for line in proc.stdout:
                 line = line.strip()
                 if not line:
                     continue
-                
-                # Parse interim results
-                # Expected format: Interim result: 9473.56 Throughput Mbits/sec
-                if 'Interim result' in line:
-                    parts = line.split()
-                    if len(parts) >= 3:
-                        try:
-                            value = float(parts[2])
-                            metric_name = parts[3].lower() if len(parts) > 3 else 'throughput'
-                            
-                            if 'throughput' in metric_name or 'mbits' in metric_name:
-                                monitor.update({'throughput': value})
-                            elif 'latency' in metric_name or 'usec' in metric_name:
-                                monitor.update({'latency': value})
-                        except (ValueError, IndexError):
-                            pass
+                self._consume_output_line(line, monitor, parse_state)
+            self._flush_pending_interim(monitor, parse_state)
         
         except KeyboardInterrupt:
             proc.kill()
         
         finally:
-            proc.wait()
+            wait_timeout = max(30, duration + 60)
+            try:
+                proc.wait(timeout=wait_timeout)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+            self.display.stop()
             monitor.running = False
             monitor.completed = proc.returncode == 0
-            
-            # Keep display for a moment
-            time.sleep(2)
-            self.display.stop()
-            display_thread.join()
+            display_thread.join(timeout=2.0)
+
+    @staticmethod
+    def _apply_metric_unit(monitor: TestMonitor, value: float, unit: str) -> None:
+        """Normalize a netperf metric value by unit string and update TestMonitor."""
+        u = (unit or 'throughput').lower()
+        if 'latency' in u or 'usec' in u:
+            monitor.update({'latency': value})
+        elif '10^9bits' in u or 'gbits' in u or 'gbps' in u:
+            monitor.update({'throughput': value * 1000.0})
+        elif '10^6bits' in u or 'mbits' in u or 'mbps' in u or 'throughput' in u:
+            monitor.update({'throughput': value})
+        elif '10^3bits' in u or 'kbits' in u or 'kbps' in u:
+            monitor.update({'throughput': value / 1000.0})
+        elif '10^6bytes' in u or 'mbytes' in u:
+            monitor.update({'throughput': value * 8.0})
+        elif 'trans/s' in u or 'tps' in u:
+            monitor.update({'throughput': value})
+        elif 'bits/s' in u:
+            monitor.update({'throughput': value / 1e6})
+        else:
+            monitor.update({'throughput': value})
+
+    @classmethod
+    def _flush_pending_interim(cls, monitor: TestMonitor, state: Dict[str, Any]) -> None:
+        """Flush buffered NETPERF_INTERIM_RESULT if NETPERF_UNITS was omitted."""
+        if state.get('pending_interim') is not None:
+            cls._apply_metric_unit(monitor, state.pop('pending_interim'), state.get('last_unit', '10^6bits/s'))
+
+    @classmethod
+    def _consume_output_line(cls, line: str, monitor: TestMonitor, state: Dict[str, Any]) -> None:
+        """Consume one stripped netperf output line (human interim, OMNI -M interim, or KEYVAL)."""
+        if 'Interim result' in line:
+            cls._parse_interim_line(line, monitor)
+            return
+        if '=' not in line or line.startswith('{'):
+            return
+        k, v = line.split('=', 1)
+        k_up = k.strip().upper()
+        v_str = v.strip()
+        if k_up.startswith('NETPERF_INTERIM_RESULT'):
+            cls._flush_pending_interim(monitor, state)
+            try:
+                state['pending_interim'] = float(v_str)
+            except ValueError:
+                pass
+            return
+        if k_up.startswith('NETPERF_UNITS'):
+            state['last_unit'] = v_str
+            if state.get('pending_interim') is not None:
+                cls._apply_metric_unit(monitor, state.pop('pending_interim'), v_str)
+            return
+        try:
+            fval = float(v_str)
+        except ValueError:
+            return
+        if k_up == 'THROUGHPUT' and monitor.throughput.count == 0:
+            monitor.update({'throughput': fval})
+        elif 'LATENCY' in k_up and fval >= 0:
+            monitor.update({'latency': fval})
+        elif 'LOCAL_CPU' in k_up and fval >= 0:
+            monitor.update({'cpu_local': fval})
+        elif 'REMOTE_CPU' in k_up and fval >= 0:
+            monitor.update({'cpu_remote': fval})
+
+    @classmethod
+    def _parse_interim_line(cls, line: str, monitor: TestMonitor) -> None:
+        """Parse netperf interim result line across bits/s, Trans/s, bytes/s, and latency units."""
+        parts = line.split()
+        if len(parts) < 3:
+            return
+        try:
+            value = float(parts[2])
+        except (ValueError, IndexError):
+            return
+        unit = parts[3].lower() if len(parts) > 3 else 'throughput'
+        cls._apply_metric_unit(monitor, value, unit)
     
     def monitor_file(self, filepath: str):
         """Monitor netperf output from file (parsing interim results, KEYVAL, or JSON)."""
@@ -474,33 +539,13 @@ class NetperfMonitor:
         self.display.add_monitor(monitor)
 
         content = path.read_text(encoding='utf-8', errors='ignore')
+        parse_state: Dict[str, Any] = {}
         for raw_line in content.splitlines():
             line = raw_line.strip()
             if not line:
                 continue
-            if 'Interim result' in line:
-                parts = line.split()
-                if len(parts) >= 3:
-                    try:
-                        val = float(parts[2])
-                        monitor.update({'throughput': val})
-                    except ValueError:
-                        pass
-            elif '=' in line and not line.startswith('{'):
-                k, v = line.split('=', 1)
-                k = k.strip().upper()
-                try:
-                    fval = float(v.strip())
-                    if 'THROUGHPUT' in k:
-                        monitor.update({'throughput': fval})
-                    elif 'LATENCY' in k:
-                        monitor.update({'latency': fval})
-                    elif 'LOCAL_CPU' in k:
-                        monitor.update({'cpu_local': fval})
-                    elif 'REMOTE_CPU' in k:
-                        monitor.update({'cpu_remote': fval})
-                except ValueError:
-                    pass
+            self._consume_output_line(line, monitor, parse_state)
+        self._flush_pending_interim(monitor, parse_state)
         if content.lstrip().startswith('{') or '\n{' in content:
             try:
                 idx = content.find('{')

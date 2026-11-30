@@ -20,6 +20,7 @@
 # USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 AUTOMAKE_OPTIONS = dist-bzip2 dist-zip
+ACLOCAL_AMFLAGS = -I src/missing/m4
 SUBDIRS = src doc
 EXTRA_DIST = README.* Release_Notes inet_ntop.c autogen.sh m4 dev/catalog/output-presets
 

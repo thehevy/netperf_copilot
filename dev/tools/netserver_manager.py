@@ -101,7 +101,8 @@ class NetserverPoolManager:
                  netserver_path: str = "netserver", base_port: int = 18600,
                  verbose: bool = False, topology: Optional[SystemTopology] = None,
                  netserver_binary: Optional[str] = None,
-                 ssh_host: Optional[str] = None):
+                 ssh_host: Optional[str] = None,
+                 strict_host_key: bool = False):
         self.host = ssh_host or host or "localhost"
         self.ssh_user = ssh_user
         self.ssh_port = ssh_port
@@ -110,16 +111,22 @@ class NetserverPoolManager:
         self.base_port = base_port
         self.verbose = verbose
         self.topology = topology
+        self.strict_host_key = strict_host_key
+
+    def _pid_file(self) -> str:
+        return f"/tmp/netserver_pool_{self.base_port}.pids"
 
     def is_remote(self) -> bool:
         return self.host not in ("localhost", "127.0.0.1", "::1", "")
 
     def _run_cmd(self, cmd: str, timeout: int = 30) -> Tuple[int, str, str]:
-        """Run a shell command locally or via SSH on self.host."""
+        """Run a command locally (without shell=True) or via SSH on self.host."""
         if not self.is_remote():
             try:
+                has_shell_ops = any(op in cmd for op in (";", ">", "<", "|", "&", "$", "`"))
+                argv = ["sh", "-c", cmd] if has_shell_ops else shlex.split(cmd)
                 res = subprocess.run(
-                    cmd, shell=True, capture_output=True, text=True, timeout=timeout
+                    argv, shell=False, capture_output=True, text=True, timeout=timeout
                 )
                 return (res.returncode, res.stdout, res.stderr)
             except Exception as e:
@@ -128,10 +135,12 @@ class NetserverPoolManager:
         ssh_cmd = [
             "ssh",
             "-p", str(self.ssh_port),
-            "-o", "StrictHostKeyChecking=no",
-            "-o", "UserKnownHostsFile=/dev/null",
             "-o", f"ConnectTimeout={min(timeout, 15)}",
         ]
+        if self.strict_host_key:
+            ssh_cmd.extend(["-o", "StrictHostKeyChecking=yes"])
+        else:
+            ssh_cmd.extend(["-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null"])
         if self.ssh_key:
             ssh_cmd.extend(["-i", self.ssh_key])
         target = f"{self.ssh_user}@{self.host}" if self.ssh_user else self.host
@@ -189,12 +198,13 @@ class NetserverPoolManager:
         core_to_port: Dict[int, int] = {}
         commands: List[str] = []
 
+        quoted_bin = shlex.quote(self.netserver_path)
         # Also start a fallback default netserver on port 12865 pinned to the first non-IRQ core
         if selected_unique:
             first_core = selected_unique[0]
             commands.append(
                 f"numactl --physcpubind={first_core} --membind={resolved_numa} "
-                f"{self.netserver_path} -p 12865"
+                f"{quoted_bin} -p 12865"
             )
 
         for core in selected_unique:
@@ -202,7 +212,7 @@ class NetserverPoolManager:
             core_to_port[core] = port
             commands.append(
                 f"numactl --physcpubind={core} --membind={resolved_numa} "
-                f"{self.netserver_path} -p {port}"
+                f"{quoted_bin} -p {port}"
             )
 
         return NetserverPoolSpec(
@@ -221,19 +231,32 @@ class NetserverPoolManager:
 
     def start_pool(self, spec: NetserverPoolSpec, dry_run: bool = False,
                    kill_existing: bool = True) -> Tuple[bool, str]:
-        """Start the planned per-core netserver pool on target host."""
+        """Start the planned per-core netserver pool on target host and record its PIDs."""
         if dry_run:
             return (True, f"[DRY RUN] Planned {len(spec.core_to_port)} pinned netserver instances")
 
+        pid_q = shlex.quote(self._pid_file())
+        ports = ([spec.default_port] if spec.commands else []) + list(spec.core_to_port.values())
+        pts_q = shlex.quote(" " + " ".join(str(pt) for pt in ports) + " ")
+        comm_q = shlex.quote((Path(spec.netserver_path or self.netserver_path).name or "netserver")[:15])
+        awk_prog = '{for(i=1;i<=NF;i++) if($i=="-p" && index(pts," "$(i+1)" ")) print $1}'
+        find_pool_pids = f"ps -C {comm_q} -o pid=,args= 2>/dev/null | awk -v pts={pts_q} {shlex.quote(awk_prog)}"
+
         batch_cmds: List[str] = []
         if kill_existing:
-            batch_cmds.append("pkill -9 netserver 2>/dev/null || true")
+            batch_cmds.append(
+                f"if [ -f {pid_q} ]; then xargs -r kill -9 < {pid_q} 2>/dev/null || true; rm -f {pid_q}; fi"
+            )
+            if ports:
+                batch_cmds.append(f"{find_pool_pids} | xargs -r kill -9 2>/dev/null || true")
             batch_cmds.append("sleep 0.5")
 
         for cmd in spec.commands:
             batch_cmds.append(f"{cmd} >/dev/null 2>&1")
 
-        batch_cmds.append("pgrep -c netserver || true")
+        batch_cmds.append("sleep 0.3")
+        batch_cmds.append(f"{find_pool_pids} | sort -u > {pid_q} 2>/dev/null || true")
+        batch_cmds.append(f"wc -l < {pid_q} 2>/dev/null || echo 0")
         joined = " ; ".join(batch_cmds)
         rc, stdout, stderr = self._run_cmd(joined, timeout=60)
         if rc != 0:
@@ -249,14 +272,25 @@ class NetserverPoolManager:
             )
         return (True, f"Started {running_count} pinned netserver instances on {self.host} (NUMA {spec.numa_node})")
 
-    def stop_pool(self, dry_run: bool = False) -> Tuple[bool, str]:
-        """Stop all netserver processes on target host."""
+    def stop_pool(self, dry_run: bool = False, all_instances: bool = False) -> Tuple[bool, str]:
+        """Stop pool-scoped netserver processes recorded in PID file (or all with all_instances=True)."""
+        pid_file = self._pid_file()
         if dry_run:
-            return (True, f"[DRY RUN] Would stop all netserver processes on {self.host}")
-        rc, _, stderr = self._run_cmd("pkill -9 netserver 2>/dev/null || true", timeout=15)
+            return (True, f"[DRY RUN] Would stop netserver pool ({pid_file}) on {self.host}")
+        pid_q = shlex.quote(pid_file)
+        if all_instances:
+            cmd = f"pkill -9 netserver 2>/dev/null || true ; rm -f {pid_q}"
+        else:
+            cmd = (
+                f"if [ -f {pid_q} ]; then "
+                f"xargs -r kill -9 < {pid_q} 2>/dev/null || true; "
+                f"rm -f {pid_q}; "
+                f"fi"
+            )
+        rc, _, stderr = self._run_cmd(cmd, timeout=15)
         if rc != 0:
-            return (False, f"Failed to stop netserver on {self.host}: {stderr}")
-        return (True, f"Stopped all netserver instances on {self.host}")
+            return (False, f"Failed to stop netserver pool on {self.host}: {stderr}")
+        return (True, f"Stopped netserver pool ({pid_file}) on {self.host}")
 
     def verify_pool(self, spec: Optional[NetserverPoolSpec] = None,
                     min_instances: int = 1) -> Dict[str, Any]:
@@ -356,6 +390,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     action.add_argument("--verify", action="store_true", help="Verify running netserver pool hygiene")
     action.add_argument("--plan", action="store_true", help="Print planned per-core commands without executing")
 
+    parser.add_argument("--strict-host-key", action="store_true",
+                        help="Enable strict SSH host key verification")
     parser.add_argument("--dry-run", action="store_true", help="Dry-run mode")
     parser.add_argument("-v", "--verbose", action="store_true", help="Verbose output")
     args = parser.parse_args(argv)
@@ -379,6 +415,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         netserver_path=args.netserver,
         base_port=args.base_port,
         verbose=args.verbose,
+        strict_host_key=args.strict_host_key,
     )
 
     spec = mgr.plan_pool(

@@ -21,8 +21,11 @@ AM_CONFIG_HEADER(config.h)
 
 AC_CONFIG_LIBOBJ_DIR(src/missing)
 
-# make sure we build netperf_version.h
-touch  ${ac_top_srcdir}src/netperf_version.h.in
+# make sure we build netperf_version.h from the source template
+if test "x${srcdir}" != "x." ; then
+    rm -f src/netperf_version.h.in
+fi
+touch "${srcdir}/src/netperf_version.h.in" 2>/dev/null || true
 
 # Checks for programs.
 AC_PROG_CC

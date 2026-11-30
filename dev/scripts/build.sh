@@ -1,4 +1,13 @@
 #!/bin/bash
+# === METADATA_HEADER_START ===
+# File: dev/scripts/build.sh
+# Created Date: 2026-11-05
+# Last Updated Date: 2026-11-30
+# Version: 1.1
+# Status: Active
+# Target Scope: netperf_copilot out-of-tree Autotools build driver
+# Summary: Configures and builds netperf and netserver with release, debug, or optimized presets.
+# === METADATA_HEADER_END ===
 # Build script for netperf development
 # Enhanced with build options, types, and parallel control
 
@@ -98,6 +107,24 @@ fi
 mkdir -p "${BUILD_DIR}"
 cd "${BUILD_DIR}"
 
+# Generate configure if missing or older than configure.ac (requires autotools)
+if [ ! -x "${PROJECT_ROOT}/configure" ] || \
+   (command -v autoconf >/dev/null 2>&1 && [ "${PROJECT_ROOT}/configure.ac" -nt "${PROJECT_ROOT}/configure" ]); then
+    if ! command -v autoconf >/dev/null 2>&1 || ! command -v automake >/dev/null 2>&1; then
+        echo -e "${RED}Error: ${PROJECT_ROOT}/configure not found and autoconf/automake are missing.${NC}"
+        echo "Install autoconf and automake, then re-run (or run ./autogen.sh in ${PROJECT_ROOT})."
+        exit 1
+    fi
+    echo ""
+    echo -e "${YELLOW}=== Generating configure script (autogen.sh) ===${NC}"
+    (cd "${PROJECT_ROOT}" && ./autogen.sh)
+fi
+
+# Prevent stale out-of-tree template created by older configure scripts from shadowing src/netperf_version.h.in
+if [ "${BUILD_DIR}" != "${PROJECT_ROOT}" ]; then
+    rm -f "${BUILD_DIR}/src/netperf_version.h.in"
+fi
+
 # Configure based on build type
 echo ""
 echo -e "${YELLOW}=== Running configure ===${NC}"
@@ -129,17 +156,29 @@ case "$BUILD_TYPE" in
         ;;
 esac
 
+if [ "${BUILD_DIR}" != "${PROJECT_ROOT}" ] && { [ -f "${BUILD_DIR}/src/netperf_version.h.in" ] || [ ! -s "${BUILD_DIR}/src/netperf_version.h" ]; }; then
+    rm -f "${BUILD_DIR}/src/netperf_version.h.in"
+    "${BUILD_DIR}/config.status" src/netperf_version.h
+fi
+
 # Build
 echo ""
 echo -e "${YELLOW}=== Building with $MAKE_JOBS parallel jobs ===${NC}"
 
+MAKE_ARGS=("-j${MAKE_JOBS}")
 if [ "$VERBOSE" = true ]; then
-    make -j${MAKE_JOBS} V=1
-else
-    make -j${MAKE_JOBS}
+    MAKE_ARGS+=("V=1")
 fi
 
-# Check if build succeeded (look for binaries despite doc errors)
+# Build C binaries strictly; only run doc Info rebuild when makeinfo is available
+make -C "${BUILD_DIR}/src" "${MAKE_ARGS[@]}"
+if command -v makeinfo >/dev/null 2>&1; then
+    make "${MAKE_ARGS[@]}"
+else
+    echo -e "${YELLOW}Note: makeinfo not installed; skipping doc rebuild (binaries built in ${BUILD_DIR}/src/).${NC}"
+fi
+
+# Verify built binaries
 if [ -f "${BUILD_DIR}/src/netperf" ] && [ -f "${BUILD_DIR}/src/netserver" ]; then
     echo ""
     echo -e "${GREEN}=== Build complete ===${NC}"
@@ -156,3 +195,10 @@ else
     echo "Binaries not found in ${BUILD_DIR}/src/"
     exit 1
 fi
+
+# === METADATA_FOOTER_START ===
+# Search Keywords: netperf_copilot, build.sh, configure-optimized, netperf_version.h, autoconf
+# Drivers & Subsystems: C build system, autotools, gcc
+# Related Units / Patches: configure.ac, dev/scripts/configure-optimized.sh
+# Created / Last-Updated: 2026-11-05 / 2026-11-30
+# === METADATA_FOOTER_END ===

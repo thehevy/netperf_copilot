@@ -32,7 +32,10 @@ import sys
 import os
 import subprocess
 import argparse
+import importlib.machinery
+import importlib.util
 import json
+import shlex
 import time
 import threading
 from pathlib import Path
@@ -44,6 +47,7 @@ try:
     import paramiko
     HAS_PARAMIKO = True
 except ImportError:
+    paramiko = None
     HAS_PARAMIKO = False
 
 # Try YAML
@@ -51,7 +55,18 @@ try:
     import yaml
     HAS_YAML = True
 except ImportError:
+    yaml = None
     HAS_YAML = False
+
+
+def _load_profile_loader():
+    """Load ProfileLoader from sibling netperf-profile without duplicating YAML/profile logic."""
+    prof_script = Path(__file__).resolve().parent / "netperf-profile"
+    loader = importlib.machinery.SourceFileLoader("_netperf_profile_mod", str(prof_script))
+    spec = importlib.util.spec_from_loader("_netperf_profile_mod", loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod.ProfileLoader
 
 sys.path.insert(0, str(Path(__file__).parent))
 try:
@@ -65,13 +80,15 @@ class SSHConnection:
     """Manage SSH connections to remote hosts"""
 
     def __init__(self, host: str, port: int = 22, username: str = None,
-                 key_file: str = None, password: str = None, use_paramiko: bool = False):
+                 key_file: str = None, password: str = None, use_paramiko: bool = False,
+                 strict_host_key: bool = False):
         self.host = host
         self.port = port
         self.username = username or os.getenv('USER', 'root')
         self.key_file = key_file
         self.password = password
         self.use_paramiko = use_paramiko and HAS_PARAMIKO
+        self.strict_host_key = strict_host_key
         self.client = None
 
     def connect(self) -> bool:
@@ -84,7 +101,11 @@ class SSHConnection:
         """Connect using paramiko"""
         try:
             self.client = paramiko.SSHClient()
-            self.client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+            if self.strict_host_key:
+                self.client.load_system_host_keys()
+                self.client.set_missing_host_key_policy(paramiko.RejectPolicy())
+            else:
+                self.client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
 
             connect_kwargs = {
                 'hostname': self.host,
@@ -132,8 +153,9 @@ class SSHConnection:
             ssh_cmd.extend(['-i', self.key_file])
 
         ssh_cmd.extend(['-p', str(self.port)])
-        ssh_cmd.extend(['-o', 'StrictHostKeyChecking=no'])
-        ssh_cmd.extend(['-o', 'UserKnownHostsFile=/dev/null'])
+        if not self.strict_host_key:
+            ssh_cmd.extend(['-o', 'StrictHostKeyChecking=no'])
+            ssh_cmd.extend(['-o', 'UserKnownHostsFile=/dev/null'])
         ssh_cmd.extend(['-o', f'ConnectTimeout={min(timeout, 30)}'])
 
         ssh_cmd.append(f"{self.username}@{self.host}")
@@ -177,8 +199,9 @@ class SSHConnection:
             scp_cmd.extend(['-i', self.key_file])
 
         scp_cmd.extend(['-P', str(self.port)])
-        scp_cmd.extend(['-o', 'StrictHostKeyChecking=no'])
-        scp_cmd.extend(['-o', 'UserKnownHostsFile=/dev/null'])
+        if not self.strict_host_key:
+            scp_cmd.extend(['-o', 'StrictHostKeyChecking=no'])
+            scp_cmd.extend(['-o', 'UserKnownHostsFile=/dev/null'])
 
         scp_cmd.append(local_path)
         scp_cmd.append(f"{self.username}@{self.host}:{remote_path}")
@@ -200,13 +223,15 @@ class RemoteHost:
     """Represents a remote host in the test infrastructure"""
 
     def __init__(self, name: str, address: str, role: str = 'both',
-                 ssh_user: str = None, ssh_port: int = 22, ssh_key: str = None):
+                 ssh_user: str = None, ssh_port: int = 22, ssh_key: str = None,
+                 strict_host_key: bool = False):
         self.name = name
         self.address = address
         self.role = role.lower()  # 'client', 'server', or 'both'
         self.ssh_user = ssh_user
         self.ssh_port = ssh_port
         self.ssh_key = ssh_key
+        self.strict_host_key = strict_host_key
         self.netserver_pid = None
         self.status = 'unknown'
 
@@ -216,7 +241,8 @@ class RemoteHost:
             host=self.address,
             port=self.ssh_port,
             username=self.ssh_user,
-            key_file=self.ssh_key
+            key_file=self.ssh_key,
+            strict_host_key=self.strict_host_key,
         )
 
     def can_be_server(self) -> bool:
@@ -359,19 +385,42 @@ class RemoteOrchestrator:
         for host in servers:
             print(f"  Deploying to {host.name}...")
 
-            if local_netserver and Path(local_netserver).exists():
+            if local_netserver:
+                if not Path(local_netserver).exists():
+                    print(f"    ✗ Local binary not found: {local_netserver}", file=sys.stderr)
+                    results[host.name] = False
+                    continue
                 conn = host.get_connection()
-                success = conn.copy_file(local_netserver, '/tmp/netserver')
-                if success:
-                    conn.execute('chmod +x /tmp/netserver')
-                    conn.execute(f'sudo mv /tmp/netserver {self.netserver_path}')
-                conn.close()
+                success = False
+                remote_tmp = ""
+                try:
+                    rc_mk, out_mk, err_mk = conn.execute("mktemp /tmp/netserver.XXXXXX", timeout=15)
+                    remote_tmp = out_mk.strip() if rc_mk == 0 else ""
+                    if not remote_tmp:
+                        print(f"    ✗ Failed to create remote temp file: {err_mk}", file=sys.stderr)
+                    elif conn.copy_file(local_netserver, remote_tmp):
+                        q_tmp = shlex.quote(remote_tmp)
+                        q_dst = shlex.quote(self.netserver_path)
+                        rc_chmod, _, err_chmod = conn.execute(f"chmod +x {q_tmp}", timeout=15)
+                        if rc_chmod != 0:
+                            print(f"    ✗ chmod failed: {err_chmod}", file=sys.stderr)
+                        else:
+                            rc_mv, _, err_mv = conn.execute(f"sudo mv {q_tmp} {q_dst}", timeout=30)
+                            if rc_mv != 0:
+                                print(f"    ✗ sudo mv failed: {err_mv}", file=sys.stderr)
+                            else:
+                                success = True
+                                remote_tmp = ""
+                    if remote_tmp:
+                        conn.execute(f"rm -f {shlex.quote(remote_tmp)}", timeout=10)
+                finally:
+                    conn.close()
             else:
                 success = True
 
             results[host.name] = success
             status = "✓" if success else "✗"
-            print(f"    {status} Deployed")
+            print(f"    {status} {'Deployed' if success else 'Deployment failed'}")
 
         return results
 
@@ -396,11 +445,12 @@ class RemoteOrchestrator:
                     ssh_user=host.ssh_user,
                     ssh_port=host.ssh_port,
                     ssh_key=host.ssh_key,
+                    strict_host_key=getattr(host, "strict_host_key", False),
                 )
                 pool = mgr.plan_pool(
                     interface=interface,
                     numa_node=numa_node,
-                    count=count,
+                    max_instances=count if count is not None else 64,
                 )
                 status = mgr.start_pool(pool)
                 planned_cnt = len(pool.core_to_port)
@@ -529,15 +579,19 @@ class RemoteOrchestrator:
         """Start concurrent RoCEv2 ib_write_bw traffic between server and client for LAG/QoS coexistence."""
         srv_conn = server.get_connection()
         cli_conn = client.get_connection()
+        q_dev = shlex.quote(ib_dev)
+        q_srv = shlex.quote(server.address)
+        srv_pid_file = f"/tmp/rdma_srv_{base_port}.pid"
+        cli_pid_file = f"/tmp/rdma_cli_{base_port}.pid"
         srv_cmd = (
-            f"nohup ib_write_bw -d {ib_dev} -x {gid_index} -q {qps} "
-            f"-T {tos} -D {duration} -p {base_port} --report_gbits "
-            f">/tmp/rdma_srv_{base_port}.json 2>&1 &"
+            f"nohup ib_write_bw -d {q_dev} -x {int(gid_index)} -q {int(qps)} "
+            f"-T {int(tos)} -D {int(duration)} -p {int(base_port)} --report_gbits "
+            f">/tmp/rdma_srv_{int(base_port)}.json 2>&1 & echo $! > {srv_pid_file}"
         )
         cli_cmd = (
-            f"nohup ib_write_bw -d {ib_dev} -x {gid_index} -q {qps} "
-            f"-T {tos} -D {duration} -p {base_port} --report_gbits {server.address} "
-            f">/tmp/rdma_cli_{base_port}.json 2>&1 &"
+            f"nohup ib_write_bw -d {q_dev} -x {int(gid_index)} -q {int(qps)} "
+            f"-T {int(tos)} -D {int(duration)} -p {int(base_port)} --report_gbits {q_srv} "
+            f">/tmp/rdma_cli_{int(base_port)}.json 2>&1 & echo $! > {cli_pid_file}"
         )
         s_rc, _, s_err = srv_conn.execute(srv_cmd)
         time.sleep(0.5)
@@ -547,6 +601,9 @@ class RemoteOrchestrator:
         return {
             "server": server.name,
             "client": client.name,
+            "server_host": server,
+            "client_host": client,
+            "base_port": int(base_port),
             "ib_dev": ib_dev,
             "gid_index": gid_index,
             "tos": tos,
@@ -555,6 +612,24 @@ class RemoteOrchestrator:
             "server_error": s_err if s_rc != 0 else "",
             "client_error": c_err if c_rc != 0 else "",
         }
+
+    def stop_rdma_background(self, handles: List[Dict[str, Any]]) -> None:
+        """Stop tracked remote ib_write_bw processes launched by start_rdma_background."""
+        for h in handles:
+            base_port = int(h.get("base_port", 18515))
+            for host_obj, role in ((h.get("client_host"), "cli"), (h.get("server_host"), "srv")):
+                if host_obj is None:
+                    continue
+                pid_file = f"/tmp/rdma_{role}_{base_port}.pid"
+                conn = host_obj.get_connection()
+                try:
+                    conn.execute(
+                        f"if [ -f {pid_file} ]; then kill -9 $(cat {pid_file}) 2>/dev/null || true; "
+                        f"rm -f {pid_file}; fi",
+                        timeout=15,
+                    )
+                finally:
+                    conn.close()
 
     def run_matrix_tests(self, clients: List[RemoteHost], servers: List[RemoteHost],
                         test_args: List[str], parallel: bool = True) -> List[Dict]:
@@ -684,17 +759,28 @@ class RemoteOrchestrator:
         conn = client.get_connection()
 
         cmd = self.build_remote_netperf_command(self.netperf_path, server.address, test_args)
-        cmd_str = ' '.join(cmd)
+        cmd_str = ' '.join(shlex.quote(str(a)) for a in cmd)
+
+        duration_sec = 30
+        if '-l' in cmd:
+            l_idx = cmd.index('-l')
+            if l_idx + 1 < len(cmd):
+                try:
+                    duration_sec = max(1, int(float(cmd[l_idx + 1])))
+                except ValueError:
+                    pass
+        exec_timeout = max(120, duration_sec * 2 + 60)
 
         if self.verbose:
             print(f"    Command: {cmd_str}")
 
         # Execute
         start_time = time.time()
-        exit_code, stdout, stderr = conn.execute(cmd_str, timeout=120)
+        try:
+            exit_code, stdout, stderr = conn.execute(cmd_str, timeout=exec_timeout)
+        finally:
+            conn.close()
         elapsed = time.time() - start_time
-
-        conn.close()
 
         result = {
             'client': client.name,
@@ -789,6 +875,8 @@ Examples:
                        help='RDMA GID index (default: 1)')
     parser.add_argument('--rdma-tos', type=int, default=96,
                        help='RDMA ToS value for RoCEv2 traffic (default: 96 / CS3)')
+    parser.add_argument('--strict-host-key', action='store_true',
+                       help='Require verified SSH known_hosts entries instead of StrictHostKeyChecking=no')
 
     # Output
     parser.add_argument('--export', metavar='FILE',
@@ -814,6 +902,9 @@ Examples:
     except Exception as e:
         print(f"Error loading inventory: {e}", file=sys.stderr)
         return 1
+
+    for h in inventory.hosts:
+        h.strict_host_key = bool(args.strict_host_key)
 
     print(f"Loaded {len(inventory.hosts)} hosts")
     print(f"  Clients: {len(inventory.get_clients())}")
@@ -868,26 +959,35 @@ Examples:
 
     # Run tests
     if args.profile or args.netperf_args:
-        test_args = list(args.netperf_args or [])
-        if args.profile and not test_args:
+        test_arg_batches: List[List[str]] = []
+        if args.netperf_args:
+            test_arg_batches = [list(args.netperf_args)]
+        elif args.profile:
             prof_path = Path(args.profile)
             if not prof_path.exists():
                 prof_path = Path(__file__).resolve().parents[1] / "profiles" / f"{args.profile}.yaml"
-            if prof_path.exists() and yaml is not None:
-                prof_data = yaml.safe_load(prof_path.read_text(encoding="utf-8")) or {}
-                tests = prof_data.get("tests") or []
-                glob = prof_data.get("global") or {}
-                if tests:
-                    t0 = tests[0]
-                    dur = t0.get("duration", glob.get("duration", 10))
-                    raw_d = str(t0.get("direction", "stream")).lower()
-                    omni_d = {"tx": "stream", "send": "stream", "rx": "maerts", "recv": "maerts", "rr": "rr"}.get(raw_d, "stream")
-                    test_args = ["-l", str(dur), "-M", "--", "-d", omni_d]
-                    if "message_size" in t0:
-                        test_args.extend(["-m", str(t0["message_size"])])
-                    if t0.get("nodelay", glob.get("nodelay", False)):
-                        test_args.append("-D")
-                    test_args.append("-J")
+            if not prof_path.exists():
+                print(f"Error: Profile not found: {args.profile}", file=sys.stderr)
+                return 1
+            loader_cls = _load_profile_loader()
+            prof_data = loader_cls.load_file(prof_path) or {}
+            tests = prof_data.get("tests") or []
+            glob = prof_data.get("global") or {}
+            if not tests:
+                print(f"Error: Profile '{prof_path}' contains no tests", file=sys.stderr)
+                return 1
+            dir_map = {"tx": "stream", "send": "stream", "rx": "maerts", "recv": "maerts", "rr": "rr"}
+            for t_cfg in tests:
+                dur = t_cfg.get("duration", glob.get("duration", 10))
+                raw_d = str(t_cfg.get("direction", "stream")).lower()
+                omni_d = dir_map.get(raw_d, "stream")
+                t_args = ["-l", str(dur), "-M", "--", "-d", omni_d]
+                if "message_size" in t_cfg:
+                    t_args.extend(["-m", str(t_cfg["message_size"])])
+                if t_cfg.get("nodelay", glob.get("nodelay", False)):
+                    t_args.append("-D")
+                t_args.append("-J")
+                test_arg_batches.append(t_args)
 
         clients = inventory.get_clients()
         servers = inventory.get_servers()
@@ -896,19 +996,31 @@ Examples:
             print("Error: Need both client and server hosts", file=sys.stderr)
             return 1
 
-        if args.rdma_coexist:
-            for cli in clients:
-                for srv in servers:
-                    if cli.address != srv.address:
-                        orchestrator.start_rdma_background(
-                            server=srv,
-                            client=cli,
-                            ib_dev=args.rdma_device,
-                            gid_index=args.rdma_gid_index,
-                            tos=args.rdma_tos,
-                        )
+        rdma_handles: List[Dict[str, Any]] = []
+        results: List[Dict[str, Any]] = []
+        try:
+            if args.rdma_coexist:
+                rdma_port = 18515
+                for cli in clients:
+                    for srv in servers:
+                        if cli.address != srv.address:
+                            rdma_handles.append(
+                                orchestrator.start_rdma_background(
+                                    server=srv,
+                                    client=cli,
+                                    ib_dev=args.rdma_device,
+                                    gid_index=args.rdma_gid_index,
+                                    tos=args.rdma_tos,
+                                    base_port=rdma_port,
+                                )
+                            )
+                            rdma_port += 1
 
-        results = orchestrator.run_matrix_tests(clients, servers, test_args, args.parallel)
+            for t_args in test_arg_batches:
+                results.extend(orchestrator.run_matrix_tests(clients, servers, t_args, args.parallel))
+        finally:
+            if rdma_handles:
+                orchestrator.stop_rdma_background(rdma_handles)
         orchestrator.results = results
 
         # Summary

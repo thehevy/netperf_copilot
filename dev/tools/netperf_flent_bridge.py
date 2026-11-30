@@ -33,16 +33,27 @@ from typing import Any, Dict, List, Optional
 DSCP_TOS_MAP: Dict[str, str] = {
     "CS0": "0x00",
     "BE": "0x00",
+    "DEFAULT": "0x00",
     "CS1": "0x20",
     "AF11": "0x28",
+    "AF12": "0x30",
+    "AF13": "0x38",
+    "CS2": "0x40",
     "AF21": "0x48",
+    "AF22": "0x50",
+    "AF23": "0x58",
     "CS3": "0x60",
     "AF31": "0x68",
+    "AF32": "0x70",
+    "AF33": "0x78",
     "CS4": "0x80",
     "AF41": "0x88",
+    "AF42": "0x90",
+    "AF43": "0x98",
     "CS5": "0xa0",
     "EF": "0xb8",
     "CS6": "0xc0",
+    "CS7": "0xe0",
 }
 
 OMNI_LATENCY_SELECTORS = (
@@ -58,25 +69,41 @@ INTERIM_DEMO_RE = re.compile(
 )
 
 
+def resolve_tos_value(tos_spec: str) -> str:
+    """Convert symbolic DSCP name ('EF', 'AF21', 'CS3'), 'dscp:46', or integer to IP_TOS hex."""
+    if not tos_spec:
+        return ""
+    spec = str(tos_spec).strip()
+    if "," in spec:
+        parts = [resolve_tos_value(p) for p in spec.split(",", 1)]
+        return f"{parts[0]},{parts[1]}"
+    upper = spec.upper()
+    if upper in DSCP_TOS_MAP:
+        return DSCP_TOS_MAP[upper]
+    if upper.startswith("DSCP"):
+        num_str = re.sub(r"^DSCP:?", "", upper).strip()
+        if num_str.isdigit():
+            dscp = int(num_str)
+            return f"0x{(dscp & 0x3f) << 2:02x}"
+    if upper.startswith("0X"):
+        return spec.lower()
+    if spec.isdigit():
+        val = int(spec)
+        if val in (10, 12, 14, 18, 20, 22, 24, 26, 28, 30, 34, 36, 38, 46, 48, 56):
+            return f"0x{(val & 0x3f) << 2:02x}"
+        return f"0x{val & 0xff:02x}"
+    return spec
+
+
 def resolve_tos_hex(dscp_or_tos: str) -> str:
     """Resolves symbolic DSCP ('EF', 'AF21', 'CS1', 'CS0') or hex string to '0xNN,0xNN'."""
     if not dscp_or_tos:
         return ""
-    spec = str(dscp_or_tos).strip()
-    if "," in spec:
-        left, right = spec.split(",", 1)
-        return f"{resolve_tos_hex(left).split(',')[0]},{resolve_tos_hex(right).split(',')[0]}"
-    upper = spec.upper()
-    if upper in DSCP_TOS_MAP:
-        hx = DSCP_TOS_MAP[upper]
-        return f"{hx},{hx}"
-    if upper.startswith("0X"):
-        return f"{spec.lower()},{spec.lower()}"
-    if spec.isdigit():
-        val = int(spec)
-        hx = f"0x{(val & 0x3f) << 2:02x}" if val <= 63 else f"0x{val & 0xff:02x}"
-        return f"{hx},{hx}"
-    return f"{spec},{spec}"
+    resolved = resolve_tos_value(dscp_or_tos)
+    if "," in resolved:
+        left, right = resolved.split(",", 1)
+        return f"{left},{right}"
+    return f"{resolved},{resolved}"
 
 
 def compute_jains_fairness_index(values: List[float]) -> float:

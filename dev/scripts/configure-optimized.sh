@@ -1,4 +1,13 @@
 #!/bin/bash
+# === METADATA_HEADER_START ===
+# File: dev/scripts/configure-optimized.sh
+# Created Date: 2026-11-05
+# Last Updated Date: 2026-11-30
+# Version: 1.1
+# Status: Active
+# Target Scope: netperf_copilot optimized Autoconf preset wrapper
+# Summary: Runs out-of-tree configure with OMNI/demo/burst/SCTP/Unix-domain options and low-overhead defaults.
+# === METADATA_HEADER_END ===
 # Optimized configure script for netperf
 # Based on analysis of all configure options and their performance impact
 #
@@ -156,11 +165,32 @@ if [[ -n "$EXTRA_OPTS" ]]; then
 fi
 echo ""
 
+# Generate configure on fresh git clones if missing or older than configure.ac
+if [ ! -x "$SRC_DIR/configure" ] || \
+   (command -v autoconf >/dev/null 2>&1 && [ "$SRC_DIR/configure.ac" -nt "$SRC_DIR/configure" ]); then
+    if ! command -v autoconf >/dev/null 2>&1 || ! command -v automake >/dev/null 2>&1; then
+        echo -e "${RED}✗ Error: $SRC_DIR/configure not found and autoconf/automake are missing.${NC}"
+        echo "Install autoconf and automake, then re-run (or run ./autogen.sh in $SRC_DIR)."
+        exit 1
+    fi
+    echo -e "${YELLOW}Generating configure script via autogen.sh...${NC}"
+    (cd "$SRC_DIR" && ./autogen.sh)
+fi
+
+# Prevent stale out-of-tree template from shadowing $SRC_DIR/src/netperf_version.h.in
+if [ "$BUILD_DIR" != "$SRC_DIR" ]; then
+    rm -f "$BUILD_DIR/src/netperf_version.h.in"
+fi
+
 # Run configure
 echo -e "${YELLOW}Running configure...${NC}"
 CONFIG_CMD="$SRC_DIR/configure ${ENABLE_OPTIONS[@]} ${DISABLE_OPTIONS[@]} --prefix=$INSTALL_PREFIX $EXTRA_OPTS"
 
 if $CONFIG_CMD; then
+    if [ "$BUILD_DIR" != "$SRC_DIR" ] && { [ -f "$BUILD_DIR/src/netperf_version.h.in" ] || [ ! -s "$BUILD_DIR/src/netperf_version.h" ]; }; then
+        rm -f "$BUILD_DIR/src/netperf_version.h.in"
+        "$BUILD_DIR/config.status" src/netperf_version.h
+    fi
     echo ""
     echo -e "${GREEN}✓ Configuration successful!${NC}"
     echo ""
@@ -178,3 +208,10 @@ else
     echo "Check config.log for details: $BUILD_DIR/config.log"
     exit 1
 fi
+
+# === METADATA_FOOTER_START ===
+# Search Keywords: netperf_copilot, configure-optimized, OMNI, netperf_version.h, autoconf
+# Drivers & Subsystems: C build system, autoconf, config.status
+# Related Units / Patches: configure.ac, dev/scripts/build.sh
+# Created / Last-Updated: 2026-11-05 / 2026-11-30
+# === METADATA_FOOTER_END ===

@@ -191,10 +191,10 @@ build-all-protocols: ## Build with all protocols enabled
 # Documentation
 validate-docs: ## Validate markdown documentation quality
 	@echo "🔍 Validating markdown documentation..."
-	@python3 $(PROJECT_ROOT)/dev/tools/markdown_validator.py $(PROJECT_ROOT)
+	@python3 $(PROJECT_ROOT)/scripts/markdown_validator.py $(PROJECT_ROOT)
 
 docs-quality: ## Get documentation quality score
-	@python3 $(PROJECT_ROOT)/dev/tools/markdown_validator.py $(PROJECT_ROOT) --score
+	@python3 $(PROJECT_ROOT)/scripts/markdown_validator.py $(PROJECT_ROOT) --score
 
 docs: ## Open documentation in browser (if available)
 	@if [ -f "$(PROJECT_ROOT)/doc/netperf.html" ]; then \
