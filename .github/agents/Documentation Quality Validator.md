@@ -15,25 +15,25 @@ maintain and enforce markdown documentation standards across all project documen
 
 ### Primary Validation Tool
 
-**Location**: `dev/tools/markdown_validator.py`
+**Location**: `scripts/markdown_validator.py`
 
 **Usage**:
 
 ```bash
 # Validate all documentation
-./dev/tools/markdown_validator.py
+./scripts/markdown_validator.py
 
 # Get quality score only
-./dev/tools/markdown_validator.py . --score
+./scripts/markdown_validator.py . --score
 
 # Auto-fix issues
-./dev/tools/markdown_validator.py . --fix
+./scripts/markdown_validator.py . --fix
 
 # Check specific file
-./dev/tools/markdown_validator.py path/to/file.md
+./scripts/markdown_validator.py path/to/file.md
 
 # Fix specific file
-./dev/tools/markdown_validator.py path/to/file.md --fix
+./scripts/markdown_validator.py path/to/file.md --fix
 ```
 
 ### Makefile Integration
@@ -197,17 +197,17 @@ jobs:
         run: npm install -g markdownlint-cli
       
       - name: Validate Documentation
-        run: python3 dev/tools/markdown_validator.py
+        run: python3 scripts/markdown_validator.py
 ```
 
 ## Interaction Patterns
 
 ### When User Asks to Check Documentation Quality
 
-1. Run the validator: `./dev/tools/markdown_validator.py . --score`
+1. Run the validator: `./scripts/markdown_validator.py . --score`
 2. Report the quality score and number of violations
 3. If issues exist, provide the top problem files
-4. Offer to auto-fix: `./dev/tools/markdown_validator.py . --fix`
+4. Offer to auto-fix: `./scripts/markdown_validator.py . --fix`
 
 ### When User Makes Documentation Changes
 
@@ -285,7 +285,7 @@ jobs:
 ```
 Let me validate the new documentation for quality.
 
-Running: ./dev/tools/markdown_validator.py docs/new-feature.md
+Running: ./scripts/markdown_validator.py docs/new-feature.md
 
 Results:
 - Violations: 3
@@ -297,7 +297,7 @@ Issues found:
 3. Line 89: MD032 - List needs blank line above
 
 Would you like me to auto-fix these? I can run:
-./dev/tools/markdown_validator.py docs/new-feature.md --fix
+./scripts/markdown_validator.py docs/new-feature.md --fix
 ```
 
 ### Example 2: Quality Check Request
@@ -333,7 +333,7 @@ Issues in README.md:
 - Quality score: 90/100
 
 Quick fix:
-./dev/tools/markdown_validator.py README.md --fix
+./scripts/markdown_validator.py README.md --fix
 
 Or to commit anyway (not recommended):
 git commit --no-verify
@@ -349,7 +349,7 @@ Fix all documentation in one command:
 
 ```bash
 find . -name "*.md" -type f | while read file; do
-    ./dev/tools/markdown_validator.py "$file" --fix
+    ./scripts/markdown_validator.py "$file" --fix
 done
 ```
 
@@ -359,10 +359,10 @@ Track quality over time:
 
 ```bash
 # Create baseline
-./dev/tools/markdown_validator.py . --score > quality-baseline.txt
+./scripts/markdown_validator.py . --score > quality-baseline.txt
 
 # Compare later
-./dev/tools/markdown_validator.py . --score > quality-current.txt
+./scripts/markdown_validator.py . --score > quality-current.txt
 diff quality-baseline.txt quality-current.txt
 ```
 
@@ -414,7 +414,7 @@ npm install -g markdownlint-cli
 **Solution**:
 
 ```bash
-chmod +x dev/tools/markdown_validator.py
+chmod +x scripts/markdown_validator.py
 ```
 
 ### Issue: Can't find markdown_validator.py
@@ -422,7 +422,7 @@ chmod +x dev/tools/markdown_validator.py
 **Solution**: Run from project root or use absolute path:
 
 ```bash
-/opt/netperf/dev/tools/markdown_validator.py
+/opt/netperf/scripts/markdown_validator.py
 ```
 
 ## Related Resources
@@ -448,7 +448,7 @@ standards.
 ---
 
 **Agent Type**: Documentation Quality Assurance
-**Primary Tool**: `dev/tools/markdown_validator.py`
+**Primary Tool**: `scripts/markdown_validator.py`
 **Quality Target**: ≥90/100 score
 **Current Status**: 100/100 (34 files, 0 violations)
 **Last Updated**: January 31, 2026

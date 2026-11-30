@@ -1,14 +1,14 @@
 # Netperf Evaluation & 2026 Modernization Plan (Phases 4–7)
 
 <!-- METADATA_HEADER_START -->
-- **Document ID**: `DOC-NETPERF-DEV-PLANS-PHASE-4-7-MODE` | **Version**: `v10.0` | **Status**: `Active`
-- **Created Date**: `2026-11-05` | **Last Updated Date**: `2026-11-18`
+- **Document ID**: `DOC-NETPERF-DEV-PLANS-PHASE-4-7-MODE` | **Version**: `v13.0` | **Status**: `Active`
+- **Created Date**: `2026-11-05` | **Last Updated Date**: `2026-11-26`
 - **Target Scope**: `netperf_copilot` High-Speed 100GbE–800GbE Qualification & Automation Suite
 - **Summary**: Technical documentation for Netperf Evaluation & 2026 Modernization Plan (Phases 4–7) under Rules `D1`–`D10` `v3.2`.
 <!-- METADATA_HEADER_END -->
 
 
-## 1. Executive Evaluation of `netperf_copilot` Baseline (`v3.0.0`)
+## 1. Executive Evaluation of netperf_copilot Baseline (v3.0.0)
 
 Earlier work on `netperf_copilot` completed **Phases 1–3** of the original 7-phase
 [`project-roadmap.md`](project-roadmap.md) , transforming legacy Netperf 2.7.0 into a modernized baseline (`v3.0.0`).
@@ -93,7 +93,7 @@ flowchart TD
   per-stream DSCP
   marking (`--dscp EF,CS3,AF21,CS0`).
 
-### Step 2: Core C Engine Modernization (`src/`)
+### Step 2: Core C Engine Modernization (src/)
 
 - Raise `MAXCPUS` to `2048` and `MAXMESSAGESIZE` to `4194304` (4 MB).
 - Compute `active_cpu_util` , `active_cpu_count` , `peak_cpu_id` , and `peak_cpu_util` in `src/netcpu_procstat.c` and
@@ -103,7 +103,7 @@ flowchart TD
 - Add sysfs PCIe link introspection (`src/netslot_linux.c`), DMI/cpufreq discovery (`src/netsys_linux.c`), and 32-bit
   `ETHTOOL_GLINKSETTINGS` link speed / ring / channel inspection (`src/netdrv_ethtool.c`).
 
-### Step 3: Topology-Aware Affinity Engine & `netserver-manager`
+### Step 3: Topology-Aware Affinity Engine & netserver-manager
 
 - Implement `netperf_topology.py` to classify P-core SMT vs. E-core 4-core L2 module processors, partition NUMA cores
   into disjoint **IRQ**, **App/Netserver**, and **Isolation** pools, and stride flows via `spread_l2` , `spread_step2` ,
@@ -111,14 +111,14 @@ flowchart TD
 - Implement `netserver-manager` to launch one `netserver` per physical core (`port = 18600 + core`) pinned via
   `numactl --physcpubind=<core> --membind=<numa>` .
 
-### Step 4: Automated Pre-Flight Gate (`netperf-preflight`) & BKM Tuner (`netperf-tuner`)
+### Step 4: Automated Pre-Flight Gate (netperf-preflight) & BKM Tuner (netperf-tuner)
 
 - Implement 24 hardware/kernel anti-affinity rules (`AA-001`–`AA-024`), background process isolation checks, a 5-run
   warmup stability gate ($\text{CV} < 5\\%$), and DUT↔LP hardware symmetry checks.
 - Implement `netperf-tuner` with architecture-aware BKM profiles (`ecore`, `pcore` , `mtu1500` ) and automated
   A/B parameter sweeps.
 
-### Step 5: High-Speed Profiles, Qualification Catalog (`netperf-catalog`) & Fault Gate (`netperf_report.py`)
+### Step 5: High-Speed Profiles, Qualification Catalog (netperf-catalog) & Fault Gate (netperf_report.py)
 
 - Add 5 high-speed 200GbE–600GbE and OCP breakout YAML profiles under `dev/profiles/`.
 - Implement `netperf-catalog` with 4 automated qualification suites (`flow-scaling`, `core-locality` ,
@@ -134,7 +134,7 @@ flowchart TD
 | Field | Value |
 | --- | --- |
 | **File Path** | dev/plans/phase-4-7-mode<wbr>rnization-plan.md |
-| **Created / Last Updated** | `2026-11-05` / `2026-11-18` |
+| **Created / Last Updated** | `2026-11-05` / `2026-11-26` |
 | **Keywords / Search Tags** | `netperf_copilot`, `OMNI`, `100GbE-800GbE`, `Intel Ethernet 200GbE`, `Xeon 6`, `Rules D1-D10 v3.2` |
 | **Drivers & Subsystems** | `ice`, `netperf`, `netserver`, `netperf-multi`, `netperf-preflight` |
 | **Validation / Patch IDs** | `DOC-NETPERF-DEV-PLANS-PHASE-4-7-MODE`, `D1-D10 v3.2`, `MD013`, `D7-ID-MATCH` |

@@ -1,8 +1,8 @@
 # Netperf Build Configuration Guide
 
 <!-- METADATA_HEADER_START -->
-- **Document ID**: `DOC-NETPERF-DEV-DOCS-BUILD-CONFIGURA` | **Version**: `v8.0` | **Status**: `Active`
-- **Created Date**: `2026-11-05` | **Last Updated Date**: `2026-11-18`
+- **Document ID**: `DOC-NETPERF-DEV-DOCS-BUILD-CONFIGURA` | **Version**: `v11.0` | **Status**: `Active`
+- **Created Date**: `2026-11-05` | **Last Updated Date**: `2026-11-26`
 - **Target Scope**: `netperf_copilot` High-Speed 100GbE–800GbE Qualification & Automation Suite
 - **Summary**: Technical documentation for Netperf Build Configuration Guide under Rules `D1`–`D10` `v3.2`.
 <!-- METADATA_HEADER_END -->
@@ -49,7 +49,7 @@ make
 
 These options directly affect benchmark results and should be chosen carefully:
 
-#### `--enable-histogram` (default: **no**)
+#### --enable-histogram (default: no)
 
 - **Impact**: HIGH - Adds per-operation timing overhead
 - **Affects Results**: YES - May reduce throughput by 5-15%
@@ -62,7 +62,7 @@ These options directly affect benchmark results and should be chosen carefully:
 ./configure --enable-histogram
 ```
 
-#### `--enable-dirty` (default: **no**)
+#### --enable-dirty (default: no)
 
 - **Impact**: MEDIUM - Forces cache misses
 - **Affects Results**: YES - Reduces throughput significantly (20-40%)
@@ -75,7 +75,7 @@ These options directly affect benchmark results and should be chosen carefully:
 ./configure --enable-dirty
 ```
 
-#### `--enable-intervals` (default: **no**)
+#### --enable-intervals (default: no)
 
 - **Impact**: MEDIUM - Adds pacing/throttling overhead
 - **Affects Results**: YES - May reduce throughput by 1-5%
@@ -88,7 +88,7 @@ These options directly affect benchmark results and should be chosen carefully:
 ./configure --enable-intervals
 ```
 
-#### `--enable-spin` (default: **no**)
+#### --enable-spin (default: no)
 
 - **Impact**: HIGH - Busy-waits instead of sleeping
 - **Affects Results**: YES - Distorts CPU utilization dramatically
@@ -103,7 +103,7 @@ These options directly affect benchmark results and should be chosen carefully:
 
 ### User Experience Options
 
-#### `--enable-demo` (default: **yes** as of Phase 1)
+#### --enable-demo (default: yes as of Phase 1)
 
 - **Impact**: LOW - Minimal overhead
 - **Affects Results**: MAYBE - Slight I/O overhead for interim output
@@ -116,7 +116,7 @@ These options directly affect benchmark results and should be chosen carefully:
 ./configure --disable-demo
 ```
 
-#### `--enable-burst` (default: **yes**)
+#### --enable-burst (default: yes)
 
 - **Impact**: LOW - Changes test behavior, not overhead
 - **Affects Results**: MAYBE - Models TCP slow-start
@@ -126,7 +126,7 @@ These options directly affect benchmark results and should be chosen carefully:
 
 ### Protocol Options
 
-#### `--enable-omni` (default: **yes**)
+#### --enable-omni (default: yes)
 
 - **Impact**: NONE - Core test framework
 - **Affects Results**: NO
@@ -134,7 +134,7 @@ These options directly affect benchmark results and should be chosen carefully:
 - **Recommendation**: **REQUIRED** - Always enable
 - **Note**: Also enables `WANT_MIGRATION` for classic test compatibility
 
-#### `--enable-sctp` (default: **no**)
+#### --enable-sctp (default: no)
 
 - **Impact**: NONE - Just adds test code
 - **Affects Results**: NO
@@ -146,7 +146,7 @@ These options directly affect benchmark results and should be chosen carefully:
 ./configure --enable-sctp
 ```
 
-#### `--enable-unixdomain` (default: **no**)
+#### --enable-unixdomain (default: no)
 
 - **Impact**: NONE
 - **Affects Results**: NO
@@ -158,7 +158,7 @@ These options directly affect benchmark results and should be chosen carefully:
 ./configure --enable-unixdomain
 ```
 
-#### `--enable-dccp` (default: **no**)
+#### --enable-dccp (default: no)
 
 - **Impact**: NONE
 - **Affects Results**: NO
@@ -166,7 +166,7 @@ These options directly affect benchmark results and should be chosen carefully:
 - **Recommendation**: Enable if testing DCCP
 - **Dependencies**: Requires kernel DCCP support
 
-#### `--enable-dlpi` (default: **no**)
+#### --enable-dlpi (default: no)
 
 - **Impact**: NONE
 - **Affects Results**: NO
@@ -174,7 +174,7 @@ These options directly affect benchmark results and should be chosen carefully:
 - **Recommendation**: Only for link-layer testing on Solaris
 - **Note**: Rarely used, very specialized
 
-#### `--enable-xti` (default: **no**)
+#### --enable-xti (default: no)
 
 - **Impact**: NONE
 - **Affects Results**: NO
@@ -182,7 +182,7 @@ These options directly affect benchmark results and should be chosen carefully:
 - **Recommendation**: Only for legacy systems
 - **Note**: XTI is deprecated, use BSD sockets instead
 
-#### `--enable-sdp` (default: **no**)
+#### --enable-sdp (default: no)
 
 - **Impact**: NONE
 - **Affects Results**: NO
@@ -190,7 +190,7 @@ These options directly affect benchmark results and should be chosen carefully:
 - **Recommendation**: Enable if testing InfiniBand/RDMA
 - **Dependencies**: Requires `libsdp`
 
-#### `--enable-exs` (default: **no**)
+#### --enable-exs (default: no)
 
 - **Impact**: NONE
 - **Affects Results**: NO
@@ -201,7 +201,7 @@ These options directly affect benchmark results and should be chosen carefully:
 
 ### CPU Measurement Options
 
-#### `--enable-cpuutil=METHOD` (default: **auto**)
+#### --enable-cpuutil=METHOD (default: auto)
 
 - **Impact**: NONE - Measurement method
 - **Affects Results**: NO
@@ -492,7 +492,7 @@ For specific needs, see the use-case recommendations above.
 | Field | Value |
 | --- | --- |
 | **File Path** | `dev/docs/BUILD_CONFIGURATION.md` |
-| **Created / Last Updated** | `2026-11-05` / `2026-11-18` |
+| **Created / Last Updated** | `2026-11-05` / `2026-11-26` |
 | **Keywords / Search Tags** | `netperf_copilot`, `OMNI`, `100GbE-800GbE`, `Intel Ethernet 200GbE`, `Intel® Xeon® 6`, `Rules D1-D10 v3.2` |
 | **Drivers & Subsystems** | `ice`, `netperf`, `netserver`, `netperf-multi`, `netperf-preflight` |
 | **Validation / Patch IDs** | `DOC-NETPERF-DEV-DOCS-BUILD-CONFIGURA`, `D1-D10 v3.2`, `MD013`, `D7-ID-MATCH` |

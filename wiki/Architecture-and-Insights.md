@@ -1,8 +1,8 @@
-# Netperf Modernization (`netperf_copilot`) — Architecture & Insights — Wiki
+# Netperf Modernization (netperf_copilot) — Architecture & Insights — Wiki
 
 <!-- METADATA_HEADER_START -->
-- **Document ID**: `DOC-NETPERF-WIKI-ARCH-INSIGHTS-002` | **Version**: `v7.0` | **Status**: `Active`
-- **Created Date**: `2026-11-09` | **Last Updated Date**: `2026-11-18`
+- **Document ID**: `DOC-NETPERF-WIKI-ARCH-INSIGHTS-002` | **Version**: `v10.0` | **Status**: `Active`
+- **Created Date**: `2026-11-09` | **Last Updated Date**: `2026-11-26`
 - **Target Scope**: `netperf_copilot` Central Wiki & 5-Page Repository Wiki Pack (`TEMPLATE-06`)
 - **Summary**: Architectural design and empirical engineering insights for the modernized `netperf` C engine and Python qualification suite across **Intel® Ethernet 800 Series** (**200GbE Ethernet Controller** and **200GbE Network Adapter**) and **Intel® Xeon® 6 Processor** platforms.
 <!-- METADATA_HEADER_END -->
@@ -15,7 +15,7 @@
 
 ---
 
-## 1. Key Technical Insights & System Architecture (`3`-Column Zero-Scroll Table)
+## 1. Key Technical Insights & System Architecture
 
 | Architectural Pillar | Problem Solved on 100GbE–800GbE Fabrics | Modernized Implementation & Verification Gate |
 | --- | --- | --- |
@@ -26,7 +26,7 @@
 
 ---
 
-## 2. Data-Path & Control-Plane Architecture (`Mermaid` Diagram)
+## 2. Data-Path & Control-Plane Architecture (Mermaid Diagram)
 
 ```mermaid
 flowchart LR
@@ -45,7 +45,7 @@ flowchart LR
 
 ---
 
-## 3. Grounded Reference Guides in This Wiki (`3`-Column Table)
+## 3. Grounded Reference Guides in This Wiki
 
 | Guide Category | Wiki Page Link | Core Coverage |
 | --- | --- | --- |
@@ -61,7 +61,7 @@ flowchart LR
 | Field | Value |
 | --- | --- |
 | **File Path** | `wiki/Architecture-and-Insights.md` |
-| **Created / Last Updated** | `2026-11-09` / `2026-11-18` |
+| **Created / Last Updated** | `2026-11-09` / `2026-11-26` |
 | **Keywords / Search Tags** | `Architecture and Insights`, `netperf_copilot Wiki`, `OMNI MSG_ZEROCOPY`, `Xeon 6 spread_l2`, `Rules D1-D10 v3.2` |
 | **Drivers & Subsystems** | `ice`, `netperf`, `netserver`, `netperf-multi`, `netperf-preflight`, `netperf-tuner` |
 | **Validation / Patch IDs** | `DOC-NETPERF-WIKI-ARCH-INSIGHTS-002`, `D1-D10 v3.2`, `MD013`, `D7-ID-MATCH` |

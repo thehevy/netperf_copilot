@@ -1,8 +1,8 @@
 # Netperf Aggregation Guide
 
 <!-- METADATA_HEADER_START -->
-- **Document ID**: `DOC-NETPERF-DEV-DOCS-AGGREGATION-GUI` | **Version**: `v7.0` | **Status**: `Active`
-- **Created Date**: `2026-11-05` | **Last Updated Date**: `2026-11-18`
+- **Document ID**: `DOC-NETPERF-DEV-DOCS-AGGREGATION-GUI` | **Version**: `v9.0` | **Status**: `Active`
+- **Created Date**: `2026-11-05` | **Last Updated Date**: `2026-11-26`
 - **Target Scope**: `netperf_copilot` High-Speed 100GbE–800GbE Qualification & Automation Suite
 - **Summary**: Technical documentation for Netperf Aggregation Guide under Rules `D1`–`D10` `v3.2`.
 <!-- METADATA_HEADER_END -->
@@ -589,7 +589,7 @@ parallel 'netperf-aggregate {} --stats -o {.}_summary.json' ::: *.json
 | Field | Value |
 | --- | --- |
 | **File Path** | `dev/docs/AGGREGATION_GUIDE.md` |
-| **Created / Last Updated** | `2026-11-05` / `2026-11-18` |
+| **Created / Last Updated** | `2026-11-05` / `2026-11-26` |
 | **Keywords / Search Tags** | `netperf_copilot`, `OMNI`, `100GbE-800GbE`, `Intel Ethernet 200GbE`, `Intel® Xeon® 6`, `Rules D1-D10 v3.2` |
 | **Drivers & Subsystems** | `ice`, `netperf`, `netserver`, `netperf-multi`, `netperf-preflight` |
 | **Validation / Patch IDs** | `DOC-NETPERF-DEV-DOCS-AGGREGATION-GUI`, `D1-D10 v3.2`, `MD013`, `D7-ID-MATCH` |

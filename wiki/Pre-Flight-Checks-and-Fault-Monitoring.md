@@ -1,8 +1,8 @@
 # Pre-Flight Checks and Fault Monitoring
 
 <!-- METADATA_HEADER_START -->
-- **Document ID**: `DOC-NETPERF-WIKI-PRE-FLIGHT-CHECKS-A` | **Version**: `v7.0` | **Status**: `Active`
-- **Created Date**: `2026-11-05` | **Last Updated Date**: `2026-11-18`
+- **Document ID**: `DOC-NETPERF-WIKI-PRE-FLIGHT-CHECKS-A` | **Version**: `v11.0` | **Status**: `Active`
+- **Created Date**: `2026-11-05` | **Last Updated Date**: `2026-11-26`
 - **Target Scope**: `netperf_copilot` High-Speed 100GbE–800GbE Qualification & Automation Suite
 - **Summary**: Technical documentation for Pre-Flight Checks and Fault Monitoring under Rules `D1`–`D10` `v3.2`.
 <!-- METADATA_HEADER_END -->
@@ -13,7 +13,7 @@ kernel/hardware fault verification.
 
 ---
 
-## 1. The 24 Feature Anti-Affinity Rules (`netperf-preflight`)
+## 1. The 24 Feature Anti-Affinity Rules (netperf-preflight)
 
 `dev/tools/netperf_preflight.py` evaluates live system state (or a state snapshot) against 24 hardware, topology, and
 driver anti-affinity rules (`AA-001` through `AA-024` ):
@@ -60,7 +60,7 @@ driver anti-affinity rules (`AA-001` through `AA-024` ):
 
 ---
 
-## 3. `U1`–`U13` Kernel & Driver Fault Gate (`netperf_report.py`)
+## 3. U1–U13 Kernel & Driver Fault Gate (netperf_report.py)
 
 When running `netperf-multi --check-kmsg` or generating reports with `AIValidationReporter` , `dmesg -T` and
 `ethtool -S` are scanned before and after every test run for 13 fatal/unexpected event signatures:
@@ -92,7 +92,7 @@ Any match in `U1` –`U13` or any non-zero `rx_crc_errors` / `tx_errors` delta a
 | Field | Value |
 | --- | --- |
 | **File Path** | wiki/Pre-Flight-Checks-<wbr>and-Fault-Monitoring.md |
-| **Created / Last Updated** | `2026-11-05` / `2026-11-18` |
+| **Created / Last Updated** | `2026-11-05` / `2026-11-26` |
 | **Keywords / Search Tags** | `netperf_copilot`, `OMNI`, `100GbE-800GbE`, `Intel Ethernet 200GbE`, `Intel® Xeon® 6`, `Rules D1-D10 v3.2` |
 | **Drivers & Subsystems** | `ice`, `netperf`, `netserver`, `netperf-multi`, `netperf-preflight` |
 | **Validation / Patch IDs** | `DOC-NETPERF-WIKI-PRE-FLIGHT-CHECKS-A`, `D1-D10 v3.2`, `MD013`, `D7-ID-MATCH` |

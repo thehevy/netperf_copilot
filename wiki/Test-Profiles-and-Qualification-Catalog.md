@@ -1,8 +1,8 @@
 # Test Profiles and Qualification Catalog
 
 <!-- METADATA_HEADER_START -->
-- **Document ID**: `DOC-NETPERF-WIKI-TEST-PROFILES-AND-Q` | **Version**: `v7.0` | **Status**: `Active`
-- **Created Date**: `2026-11-05` | **Last Updated Date**: `2026-11-18`
+- **Document ID**: `DOC-NETPERF-WIKI-TEST-PROFILES-AND-Q` | **Version**: `v11.0` | **Status**: `Active`
+- **Created Date**: `2026-11-05` | **Last Updated Date**: `2026-11-26`
 - **Target Scope**: `netperf_copilot` High-Speed 100GbE–800GbE Qualification & Automation Suite
 - **Summary**: Technical documentation for Test Profiles and Qualification Catalog under Rules `D1`–`D10` `v3.2`.
 <!-- METADATA_HEADER_END -->
@@ -15,7 +15,7 @@
 
 ---
 
-## 1. Built-In YAML Profiles (`dev/profiles/`)
+## 1. Built-In YAML Profiles (dev/profiles/)
 
 Run any profile with:
 ```bash
@@ -49,18 +49,18 @@ Run any profile with:
 
 ---
 
-## 2. Qualification Catalog Suites (`netperf-catalog`)
+## 2. Qualification Catalog Suites (netperf-catalog)
 
 `dev/tools/netperf_catalog.py` generates four deterministic test matrices designed for automated network adapter/driver
 qualification:
 
-### Suite 1: `flow-scaling` (42 Test Cases)
+### Suite 1: flow-scaling (42 Test Cases)
 Sweeps `{1, 2, 4, 8, 16, 32, 64}` streams × `{tx, rx, bx}` directions × `{MTU 9000, MTU 1500}` using topology-aware core
 layout (`spread_l2` on E-core, `spread_step2` on P-core) and per-core `netserver` ports.
 
 - **Test Case IDs**: `FLOW-TX-1S-MTU9000` .. `FLOW-BX-64S-MTU1500`
 
-### Suite 2: `core-locality` (4 Test Cases)
+### Suite 2: core-locality (4 Test Cases)
 Isolates single-stream throughput sensitivity to CPU cache and NUMA placement:
 
 - `LOC-SAME-CORE`: Application pinned to the exact Queue-0 IRQ core (measures softirq vs. user starvation)
@@ -69,17 +69,17 @@ Isolates single-stream throughput sensitivity to CPU cache and NUMA placement:
   baseline)
 - `LOC-CROSS-NUMA`: Application pinned to a remote NUMA node (measures cross-UPI / cross-mesh penalty)
 
-### Suite 3: `ring-coalesce-matrix` (20 Test Cases)
+### Suite 3: ring-coalesce-matrix (20 Test Cases)
 Sweeps TX descriptor ring sizes `{512, 1024, 2048, 4096}` × interrupt moderation profiles
 `{1us, 10us, 25us, 50us, adaptive}` at 16-stream 200GbE TX.
 
 - **Test Case IDs**: `MATRIX-RING512-COAL-1US` .. `MATRIX-RING4096-COAL-ADAPTIVE`
 
-### Suite 4: `lag-failover-qos` (2 Test Cases)
+### Suite 4: lag-failover-qos (2 Test Cases)
 Validates Active-Active 802.3ad LACP 200GbE LAG with 4 DSCP traffic classes (`EF`, `CS3` , `AF21` , `CS0` ) under
 steady-state TX (`LAG-ACTIVE-ACTIVE-4TC-TX`) and member link-down/up failover (`LAG-MEMBER-FAILOVER-RECOVERY`).
 
-### Suite 5: Flent v3 Working-Latency (`RRUL`) & `net_dim` Burst Convergence (`netperf_flent_bridge.py`)
+### Suite 5: Flent v3 Working-Latency (RRUL) & net_dim Burst Convergence (netperf_flent_bridge.py)
 Pairs `OMNI` (`-M -- -J`), sub-second interim demo reporting (`-D 0.20`), disjoint CPU core pinning (`-T lcpu,rcpu`),
 DiffServ markings (`-Y CS0/CS1/AF21/EF`), and `MSG_ZEROCOPY` (`-Z`) to export standard Flent v3 `.flent.gz` files for
 `100GbE`–`400GbE` working-latency (`RRUL`) and `15s` step-burst convergence analysis (see
@@ -93,7 +93,7 @@ DiffServ markings (`-Y CS0/CS1/AF21/EF`), and `MSG_ZEROCOPY` (`-Z`) to export st
 | Field | Value |
 | --- | --- |
 | **File Path** | wiki/Test-Profiles-and-<wbr>Qualification-Catalog.<wbr>md |
-| **Created / Last Updated** | `2026-11-05` / `2026-11-18` |
+| **Created / Last Updated** | `2026-11-05` / `2026-11-26` |
 | **Keywords / Search Tags** | `netperf_copilot`, `OMNI`, `100GbE-800GbE`, `Intel Ethernet 200GbE`, `Xeon 6`, `Rules D1-D10 v3.2` |
 | **Drivers & Subsystems** | `ice`, `netperf`, `netserver`, `netperf-multi`, `netperf-preflight` |
 | **Validation / Patch IDs** | `DOC-NETPERF-WIKI-TEST-PROFILES-AND-Q`, `D1-D10 v3.2`, `MD013`, `D7-ID-MATCH` |

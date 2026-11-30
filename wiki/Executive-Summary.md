@@ -1,8 +1,8 @@
 # Executive Summary: Netperf Modernization Project (v3.0)
 
 <!-- METADATA_HEADER_START -->
-- **Document ID**: `DOC-NETPERF-WIKI-EXECUTIVE-SUMMARY` | **Version**: `v11.0` | **Status**: `Active`
-- **Created Date**: `2026-11-05` | **Last Updated Date**: `2026-11-18`
+- **Document ID**: `DOC-NETPERF-WIKI-EXECUTIVE-SUMMARY` | **Version**: `v15.0` | **Status**: `Active`
+- **Created Date**: `2026-11-05` | **Last Updated Date**: `2026-11-26`
 - **Target Scope**: `netperf_copilot` High-Speed 100GbE–800GbE Qualification & Automation Suite
 - **Summary**: Technical documentation for Executive Summary: Netperf Modernization Project (v3.0) under Rules `D1`–`D10` `v3.2`.
 <!-- METADATA_HEADER_END -->
@@ -60,7 +60,7 @@ flowchart LR
 
 ## 2. Key Architectural Enhancements (Four Pillars)
 
-### Pillar 1: Core C Engine Modernization (`src/`)
+### Pillar 1: Core C Engine Modernization (src/)
 
 - **100% Backwards-Compatible Dual Mode**: Running `netperf -H <host>` preserves exact legacy `TCP_STREAM` columnar
   output so existing test harnesses never break. Passing `-M` activates the modernized **OMNI engine** with key-value,
@@ -150,7 +150,7 @@ flowchart LR
 
 ---
 
-## 5. 3-Bucket Live Hardware Validation Accounting (`TEMPLATE-01`)
+## 5. 3-Bucket Live Hardware Validation Accounting (TEMPLATE-01)
 
 | Validation Bucket | Executed / Total | Measured Result & Gate Status |
 | --- | --- | --- |
@@ -167,7 +167,7 @@ flowchart LR
 | Field | Value |
 | --- | --- |
 | **File Path** | `wiki/Executive-Summary.md` |
-| **Created / Last Updated** | `2026-11-05` / `2026-11-18` |
+| **Created / Last Updated** | `2026-11-05` / `2026-11-26` |
 | **Keywords / Search Tags** | `netperf_copilot`, `OMNI`, `100GbE-800GbE`, `Intel Ethernet 200GbE`, `Xeon 6`, `Rules D1-D10 v3.2` |
 | **Drivers & Subsystems** | `ice`, `netperf`, `netserver`, `netperf-multi`, `netperf-preflight` |
 | **Validation / Patch IDs** | `DOC-NETPERF-WIKI-EXECUTIVE-SUMMARY`, `D1-D10 v3.2`, `MD013`, `D7-ID-MATCH` |

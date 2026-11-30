@@ -1,8 +1,8 @@
 # CLI Tools Reference
 
 <!-- METADATA_HEADER_START -->
-- **Document ID**: `DOC-NETPERF-WIKI-CLI-TOOLS-REFERENCE` | **Version**: `v8.0` | **Status**: `Active`
-- **Created Date**: `2026-11-05` | **Last Updated Date**: `2026-11-18`
+- **Document ID**: `DOC-NETPERF-WIKI-CLI-TOOLS-REFERENCE` | **Version**: `v12.0` | **Status**: `Active`
+- **Created Date**: `2026-11-05` | **Last Updated Date**: `2026-11-26`
 - **Target Scope**: `netperf_copilot` High-Speed 100GbE–800GbE Qualification & Automation Suite
 - **Summary**: Technical documentation for CLI Tools Reference under Rules `D1`–`D10` `v3.2`.
 <!-- METADATA_HEADER_END -->
@@ -12,7 +12,7 @@ All tools are located in `dev/tools/` and require only Python 3.8+ standard libr
 
 ---
 
-## 1. `netperf-multi` — Multi-Instance, Multi-Port & Directional Runner
+## 1. netperf-multi — Multi-Instance, Multi-Port & Directional Runner
 
 Coordinates parallel `netperf` streams across 1 to 8+ network adapter ports with Intel® Xeon® 6 topology-aware CPU
 affinity, per-core
@@ -45,7 +45,7 @@ affinity, per-core
 
 ---
 
-## 2. `netserver-manager` — Per-Core Pinned Netserver Pool Manager
+## 2. netserver-manager — Per-Core Pinned Netserver Pool Manager
 
 Plans, starts, stops, and audits per-core `numactl`-pinned `netserver` pools locally or over SSH.
 
@@ -65,7 +65,7 @@ Plans, starts, stops, and audits per-core `numactl`-pinned `netserver` pools loc
 
 ---
 
-## 3. `netperf-preflight` — 24-Rule Hardware & Driver Pre-Flight Checker
+## 3. netperf-preflight — 24-Rule Hardware & Driver Pre-Flight Checker
 
 Validates platform state, noisy background processes (`vscode`, `kipmi0` , `irqbalance` , `pmlogger` ), PCIe link
 effective bandwidth vs. network adapter link speed, P0 IRQ NUMA locality, and all 24 Intel 200GbE feature anti-affinity
@@ -85,7 +85,7 @@ rules
 
 ---
 
-## 4. `netperf-tuner` — BKM Tuner & A/B Parameter Sweep Engine
+## 4. netperf-tuner — BKM Tuner & A/B Parameter Sweep Engine
 
 Applies validated Intel Xeon 6 + `ice` driver Best Known Methods or runs automated A/B parameter sweeps with statistical
 significance testing and automatic rollback.
@@ -104,7 +104,7 @@ Supported `--sweep` knobs: `tx_ring` , `rx_ring` , `rx_usecs` , `tx_usecs` , `ch
 
 ---
 
-## 5. `netperf-catalog` — Qualification Test Matrix Generator & Runner
+## 5. netperf-catalog — Qualification Test Matrix Generator & Runner
 
 Generates and executes the 4 standardized 200GbE–800GbE qualification suites and writes `result.json` , `summary.csv` ,
 and
@@ -121,7 +121,7 @@ and
 
 ---
 
-## 6. `netperf-profile` — YAML Profile Test Runner
+## 6. netperf-profile — YAML Profile Test Runner
 
 Loads and executes built-in or custom YAML test profiles (works with or without `PyYAML` installed).
 
@@ -138,7 +138,7 @@ Loads and executes built-in or custom YAML test profiles (works with or without 
 
 ---
 
-## 7. `netperf-orchestrate` — Multi-Host SSH & RoCEv2 Co-Orchestrator
+## 7. netperf-orchestrate — Multi-Host SSH & RoCEv2 Co-Orchestrator
 
 Manages multi-host test inventories (`hosts.yaml`), deploys/starts per-core `netserver` pools across servers, optionally
 starts concurrent RoCEv2 (`ib_write_bw`) traffic, and runs client-to-server matrix tests.
@@ -157,7 +157,7 @@ starts concurrent RoCEv2 (`ib_write_bw`) traffic, and runs client-to-server matr
 
 ---
 
-## 8. `netperf-monitor`, `netperf_stats.py`, `netperf-aggregate`, `netperf-template`
+## 8. netperf-monitor, netperf_stats.py, netperf-aggregate, netperf-template
 
 - **`netperf-monitor`**: Live ANSI terminal dashboard with sparklines and ETA progress bars.
   ```bash
@@ -182,7 +182,7 @@ starts concurrent RoCEv2 (`ib_write_bw`) traffic, and runs client-to-server matr
 
 ---
 
-## 9. `netperf_pcm_bridge.py`, `netperf_flent_bridge.py`, `netperf_benchmark_study.py`
+## 9. netperf_pcm_bridge.py, netperf_flent_bridge.py, netperf_benchmark_study.py
 
 - **`netperf_pcm_bridge.py`**: Intel® Performance Counter Monitor (`pcm`, `pcm-pcie -e`, `pcm-memory`, `pcm-numa`,
   `pcm-power`) and `/proc/stat` independent CPU ground-truth collector.
@@ -210,7 +210,7 @@ starts concurrent RoCEv2 (`ib_write_bw`) traffic, and runs client-to-server matr
 | Field | Value |
 | --- | --- |
 | **File Path** | `wiki/CLI-Tools-Reference.md` |
-| **Created / Last Updated** | `2026-11-05` / `2026-11-18` |
+| **Created / Last Updated** | `2026-11-05` / `2026-11-26` |
 | **Keywords / Search Tags** | `netperf_copilot`, `OMNI`, `100GbE-800GbE`, `Intel Ethernet 200GbE`, `Xeon 6`, `Rules D1-D10 v3.2` |
 | **Drivers & Subsystems** | `ice`, `netperf`, `netserver`, `netperf-multi`, `netperf-preflight` |
 | **Validation / Patch IDs** | `DOC-NETPERF-WIKI-CLI-TOOLS-REFERENCE`, `D1-D10 v3.2`, `MD013`, `D7-ID-MATCH` |

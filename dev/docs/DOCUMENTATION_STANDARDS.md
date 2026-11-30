@@ -1,8 +1,8 @@
 # Documentation Standards
 
 <!-- METADATA_HEADER_START -->
-- **Document ID**: `DOC-NETPERF-DEV-DOCS-DOCUMENTATION-S` | **Version**: `v7.0` | **Status**: `Active`
-- **Created Date**: `2026-11-05` | **Last Updated Date**: `2026-11-18`
+- **Document ID**: `DOC-NETPERF-DEV-DOCS-DOCUMENTATION-S` | **Version**: `v9.0` | **Status**: `Active`
+- **Created Date**: `2026-11-05` | **Last Updated Date**: `2026-11-26`
 - **Target Scope**: `netperf_copilot` High-Speed 100GbE–800GbE Qualification & Automation Suite
 - **Summary**: Technical documentation for Documentation Standards under Rules `D1`–`D10` `v3.2`.
 <!-- METADATA_HEADER_END -->
@@ -14,7 +14,7 @@ This document defines the quality standards for all markdown documentation in th
 
 We use `markdown_validator.py` to enforce consistent documentation standards across the project.
 
-**Location**: `dev/tools/markdown_validator.py`
+**Location**: `scripts/markdown_validator.py`
 
 ## Usage
 
@@ -22,23 +22,23 @@ We use `markdown_validator.py` to enforce consistent documentation standards acr
 
 ```bash
 # Check all markdown files
-./dev/tools/markdown_validator.py
+./scripts/markdown_validator.py
 
 # Get quality score
-./dev/tools/markdown_validator.py . --score
+./scripts/markdown_validator.py . --score
 
 # Auto-fix issues
-./dev/tools/markdown_validator.py . --fix
+./scripts/markdown_validator.py . --fix
 ```
 
 ### Validate Single File
 
 ```bash
 # Check specific file
-./dev/tools/markdown_validator.py README.md
+./scripts/markdown_validator.py README.md
 
 # Auto-fix specific file
-./dev/tools/markdown_validator.py README.md --fix
+./scripts/markdown_validator.py README.md --fix
 ```
 
 ## Quality Standards
@@ -77,10 +77,10 @@ To automatically validate documentation before commits:
 ```bash
 # Add to .git/hooks/pre-commit
 #!/bin/bash
-./dev/tools/markdown_validator.py
+./scripts/markdown_validator.py
 if [ $? -ne 0 ]; then
     echo "❌ Documentation quality check failed"
-    echo "Run: ./dev/tools/markdown_validator.py . --fix"
+    echo "Run: ./scripts/markdown_validator.py . --fix"
     exit 1
 fi
 ```
@@ -93,7 +93,7 @@ Add to your CI pipeline:
 # Example GitHub Actions
 - name: Validate Documentation
   run: |
-    python3 dev/tools/markdown_validator.py
+    python3 scripts/markdown_validator.py
 ```
 
 ## Current Status
@@ -220,7 +220,7 @@ npx markdownlint file.md
 | Field | Value |
 | --- | --- |
 | **File Path** | `dev/docs/DOCUMENTATION_STANDARDS.md` |
-| **Created / Last Updated** | `2026-11-05` / `2026-11-18` |
+| **Created / Last Updated** | `2026-11-05` / `2026-11-26` |
 | **Keywords / Search Tags** | `netperf_copilot`, `OMNI`, `100GbE-800GbE`, `Intel Ethernet 200GbE`, `Intel® Xeon® 6`, `Rules D1-D10 v3.2` |
 | **Drivers & Subsystems** | `ice`, `netperf`, `netserver`, `netperf-multi`, `netperf-preflight` |
 | **Validation / Patch IDs** | `DOC-NETPERF-DEV-DOCS-DOCUMENTATION-S`, `D1-D10 v3.2`, `MD013`, `D7-ID-MATCH` |

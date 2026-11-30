@@ -112,7 +112,7 @@ usability advantages and implemented five concrete upgrades verified in `dev/tes
 | **`IMP-002`**<br>Pooled Multi-Flow `p99`/`p99.9` | Stock `netperf` only reports per-process `P50`/`P90`/`P99` (no `P99.9` or multi-flow pooling); `iperf2`/`iperf3` lack RPC histograms entirely. | **Engineering Upgrade Implemented in `netperf_copilot`**: Added native `P999_LATENCY` ($99.9\text{th}$ percentile) in `src/nettest_omni.c` and transaction-weighted `pooled_p50/p90/p99/p999_latency_us` + `worst_flow_p99/p999_latency_us` in `netperf-multi`.<br>**Verification Status**: Verified (`test_step8` & `test_step9`) |
 | **`IMP-003`**<br>Deterministic Firewall Ports | `iperf3` uses a single port (`5201`), whereas stock `netperf` uses random ephemeral data ports that complicate strict firewall rules. | **Engineering Upgrade Implemented in `netperf_copilot`**: Standardized `--data-port-base <port>` (`-P <port+i>,<port+i>`) in `netperf-multi` and `BenchmarkStudyHarness` Tier B (`--data-port-base 20000`).<br>**Verification Status**: Verified (`test_step9`) |
 | **`IMP-004`**<br>Sub-`5 ms` Barrier Launch | `iperf2` and `iperf3 >= 3.16` spawn lightweight pthreads in one process, whereas shell loops of stock `netperf` incur `150–400 ms` sequential fork skew. | **Engineering Upgrade Implemented in `netperf_copilot`**: Implemented `threading.Barrier(N)` parallel process launch (`launch_skew_ms < 5 ms`) paired with `-w <sec>` (`--barrier-wait`) post-handshake sync.<br>**Verification Status**: Verified (`test_step8`) |
-| **`IMP-005`**<br>`iperf3 >= 3.16` Harness Gate | Existing validation harnesses invoked `iperf3 -P N` without checking for `<= 3.15` single-reactor builds or `-A <cpu> -P N` single-core traps. | **Engineering Upgrade Implemented in `netperf_copilot`**: Added BenchmarkStudyHarness.<wbr><wbr>check_iperf3_version_<wbr><wbr>gate() to enforce `iperf3 >= 3.16` and reject `-A <cpu> -P N` across portfolio harnesses.<br>**Verification Status**: Verified (`test_step9`) |
+| **`IMP-005`**<br>`iperf3 >= 3.16` Harness Gate | Existing validation harnesses invoked `iperf3 -P N` without checking for `<= 3.15` single-reactor builds or `-A <cpu> -P N` single-core traps. | **Engineering Upgrade Implemented in `netperf_copilot`**: Added BenchmarkStudyHarness.<wbr>check_iperf3_version_<wbr>gate() to enforce `iperf3 >= 3.16` and reject `-A <cpu> -P N` across portfolio harnesses.<br>**Verification Status**: Verified (`test_step9`) |
 
 ---
 
@@ -200,7 +200,7 @@ xychart-beta
 >    same shared `numactl` + `taskset -c <core_list>` mask as `iperf3 >= 3.16` and `iperf2` (without 1:1 `--affinity`,
 >    `--per-core-netserver`, or `-Z`), all three multi-stream engines achieve nearly identical throughput
 >    (`93.40`–`93.55
->    Gbps` at `100GbE MTU 1500`, `191.20`–`192.10 Gbps` at `200GbE MTU 9000`), because all three suffer the same
+>    Gbps` at `100GbE MTU 1500`, `191.20`–`192.10Gbps` at `200GbE MTU 9000`), because all three suffer the same
 >    `17.2%`–`21.9%` intra-pool scheduler collisions. Even in `Tier B1`, however, `netperf_copilot` maintains **`0.9%`
 >    CPU reporting error** vs. **`68.4%` error** in `iperf3`'s `getrusage()` `host_total`.
 > 2. **What `Tier B2` Unlocks (Especially at `200GbE MTU 1500`)**: Enabling `netperf_copilot`'s 1:1 `spread_l2` /
@@ -285,7 +285,7 @@ python3 ./dev/tools/netperf-multi -H 192.168.10.2 -i ens801f0np0 -n 16 -t OMNI -
 
 | Field | Value |
 | --- | --- |
-| **File Path** | dev/docs/WP_NETPERF_<wbr><wbr>COPILOT_VS_IPERF2_<wbr>IPERF3<wbr>_NETPERF_<wbr>BENCHMARK_STUDY<wbr>.md |
+| **File Path** | dev/docs/WP_NETPERF_<wbr>COPILOT_VS_IPERF2_<wbr>IPERF3<wbr>_NETPERF_<wbr>BENCHMARK_STUDY<wbr>.md |
 | **Document ID** | `DOC-WP-NETPERF-COPILOT-BENCHMARK-STUDY-001` |
 | **Created / Last Updated** | `2026-11-16` / `2026-11-16` |
 | **Keywords / Search Tags** | `DOC-WP-NETPERF-COPILOT-BENCHMARK-STUDY-001`, `netperf_copilot`, `OMNI`, `Flent`, `Intel PCM`, `iperf2`, `iperf3 3.16`, `DDIO`, `LOCAL_CPU_EXEC`, `P999_LATENCY` |

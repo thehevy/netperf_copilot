@@ -1,8 +1,8 @@
 # Core C Engine and OMNI Guide
 
 <!-- METADATA_HEADER_START -->
-- **Document ID**: `DOC-NETPERF-WIKI-CORE-ENGINE-AND-OMN` | **Version**: `v7.0` | **Status**: `Active`
-- **Created Date**: `2026-11-05` | **Last Updated Date**: `2026-11-18`
+- **Document ID**: `DOC-NETPERF-WIKI-CORE-ENGINE-AND-OMN` | **Version**: `v11.0` | **Status**: `Active`
+- **Created Date**: `2026-11-05` | **Last Updated Date**: `2026-11-26`
 - **Target Scope**: `netperf_copilot` High-Speed 100GbE–800GbE Qualification & Automation Suite
 - **Summary**: Technical documentation for Core C Engine and OMNI Guide under Rules `D1`–`D10` `v3.2`.
 <!-- METADATA_HEADER_END -->
@@ -13,7 +13,7 @@ formats (`JSON`, `CSV` , `KEYVAL` , `HUMAN` ), output presets, and high-speed so
 
 ---
 
-## 1. Backwards Compatibility vs. Modern OMNI Mode (`-M`)
+## 1. Backwards Compatibility vs. Modern OMNI Mode (-M)
 
 To preserve 100% compatibility with existing benchmarks and scripts:
 
@@ -33,9 +33,9 @@ To preserve 100% compatibility with existing benchmarks and scripts:
 
 ---
 
-## 2. Output Formats (`-J`, `-o`, `-k`, `-O`)
+## 2. Output Formats (-J, -o, -k, -O)
 
-### Key-Value (`-k`, Default with `-M`)
+### Key-Value (-k, Default with -M)
 ```bash
 netperf -H 192.168.10.2 -M -l 10 -- -d stream -m 65536
 ```
@@ -48,7 +48,7 @@ PROTOCOL=TCP
 DIRECTION=Send
 ```
 
-### Enhanced JSON (`-J`)
+### Enhanced JSON (-J)
 `netperf -M -- -J` emits a valid, RFC 8259-escaped JSON document containing both a `"metadata"` object (timestamps,
 hostname, interface telemetry, active/peak CPU utilization, softirq percentage) and a `"results"` object:
 
@@ -89,7 +89,7 @@ Output:
 }
 ```
 
-### CSV (`-o`) and Columnar Human (`-O`)
+### CSV (-o) and Columnar Human (-O)
 ```bash
 # CSV output
 netperf -H 192.168.10.2 -M -l 10 -- -d stream -o
@@ -100,7 +100,7 @@ netperf -H 192.168.10.2 -M -l 10 -- -d stream -O
 
 ---
 
-## 3. Built-In Output Presets (`dev/catalog/output-presets/`)
+## 3. Built-In Output Presets (dev/catalog/output-presets/)
 
 You can pass a preset name directly to `-k`, `-J`, `-o`, or `-O` without needing the full file path or `.out` suffix:
 
@@ -121,7 +121,7 @@ netperf -H 192.168.10.2 -M -l 10 -- -d rr -r 64,64 -J latency
 
 ---
 
-## 4. High-Speed C Engine Enhancements (`src/`)
+## 4. High-Speed C Engine Enhancements (src/)
 
 1. **4 MB Maximum Message Size (`src/netlib.h`)**:
    - `MAXMESSAGESIZE` is `4194304` (4 MB), enabling `-m 65536` through `-m 4194304` for 200GbE–800GbE bulk transfers.
@@ -151,7 +151,7 @@ netperf -H 192.168.10.2 -M -l 10 -- -d rr -r 64,64 -J latency
 | Field | Value |
 | --- | --- |
 | **File Path** | `wiki/Core-Engine-and-OMNI-Guide.md` |
-| **Created / Last Updated** | `2026-11-05` / `2026-11-18` |
+| **Created / Last Updated** | `2026-11-05` / `2026-11-26` |
 | **Keywords / Search Tags** | `netperf_copilot`, `OMNI`, `100GbE-800GbE`, `Intel Ethernet 200GbE`, `Intel® Xeon® 6`, `Rules D1-D10 v3.2` |
 | **Drivers & Subsystems** | `ice`, `netperf`, `netserver`, `netperf-multi`, `netperf-preflight` |
 | **Validation / Patch IDs** | `DOC-NETPERF-WIKI-CORE-ENGINE-AND-OMN`, `D1-D10 v3.2`, `MD013`, `D7-ID-MATCH` |

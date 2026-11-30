@@ -1,8 +1,8 @@
 # Modernizing Network Performance Benchmarking for 100GbE–800GbE Fabrics and Next-Generation Multi-Core Server Architectures
 
 <!-- METADATA_HEADER_START -->
-- **Document ID**: `DOC-NETPERF-WIKI-TECHNICAL-WHITE` | **Version**: `v15.0` | **Status**: `Active`
-- **Created Date**: `2026-11-05` | **Last Updated Date**: `2026-11-18`
+- **Document ID**: `DOC-NETPERF-WIKI-TECHNICAL-WHITE` | **Version**: `v19.0` | **Status**: `Active`
+- **Created Date**: `2026-11-05` | **Last Updated Date**: `2026-11-26`
 - **Target Scope**: `netperf_copilot` High-Speed 100GbE–800GbE Qualification & Automation Suite
 - **Summary**: Technical documentation for Modernizing Network Performance Benchmarking for 100GbE–800GbE Fabrics and Next-Generation Multi-Core Server Architectures under Rules `D1`–`D10` `v3.2`.
 <!-- METADATA_HEADER_END -->
@@ -89,7 +89,7 @@ Over the past decade, datacenter networking and server compute have undergone th
    configurations. Unstructured ASCII tables that require fragile `awk`/`sed` regexes cannot feed automated statistical
    regression gates or AI root-cause engines.
 
-### 1.2 Why Unmodified `netperf` Produces Misleading Results at 200GbE+
+### 1.2 Why Unmodified netperf Produces Misleading Results at 200GbE+
 When validation teams run legacy `netperf` loops against a 200GbE or 400GbE adapter, they frequently observe throughput
 plateauing between **110 Gbps and 140 Gbps** with erratic **15%–40% run-to-run swings**. Engineers often misdiagnose
 this behavior as a network adapter firmware bottleneck or Linux TCP stack regression, when in reality **the benchmark
@@ -118,7 +118,7 @@ flowchart TD
     end
 ```
 
-### 2.1 The Three Classic `netserver` Control-Plane Bottlenecks
+### 2.1 The Three Classic netserver Control-Plane Bottlenecks
 In traditional multi-stream `netperf` scripts, a single `netserver` daemon listens on TCP port `12865`:
 
 1. **Control-Port Accept Queue Contention**: Launching 32–128 parallel `netperf` instances simultaneously against port
@@ -149,7 +149,7 @@ where per-core
 memory bandwidth and L2 cache capacity are tightly budgeted, copy-mode socket I/O saturates the memory subsystem well
 before the 200GbE or 400GbE wire is full.
 
-### 2.3 The High-Core-Count Telemetry Blind Spot (`MAXCPUS = 256`)
+### 2.3 The High-Core-Count Telemetry Blind Spot (MAXCPUS = 256)
 Upstream `netperf` dimensioned its `/proc/stat` CPU accounting arrays to `MAXCPUS = 256`. Modern dual-socket servers
 routinely expose **288 to 576 logical CPUs**. Worse, legacy `netperf` only computes a single system-wide mean CPU
 utilization across all $N_{\text{total}}$ logical processors:
@@ -165,7 +165,7 @@ A benchmark engineer looking at `LOCAL_CPU_UTIL=5.56` concludes that the CPU is 
 or TCP
 congestion control for failing to scale, completely unaware that the 16 active cores are 100% CPU-bound!
 
-### 2.4 Legacy 16-Bit Ethtool and `sysfs` Buffer Limits
+### 2.4 Legacy 16-Bit Ethtool and sysfs Buffer Limits
 
 - **16-Bit Link Speed Overflow**: `src/netdrv_ethtool.c` relied on the deprecated `ETHTOOL_GSET` ioctl
   (`struct ethtool_cmd`), which stores link speed in a 16-bit unsigned integer (`__u16 speed`), overflowing at
@@ -176,12 +176,12 @@ congestion control for failing to scale, completely unaware that the 16 active c
 
 ---
 
-## 3. Architectural Modernization of the Core C Engine (`src/`)
+## 3. Architectural Modernization of the Core C Engine (src/)
 
 To resolve every C-level limitation while guaranteeing zero breakage for existing users, we modernized the `src/` engine
 around five core engineering upgrades.
 
-### 3.1 Dual-Mode Execution: 100% Backward Compatibility + `-M` OMNI Mode
+### 3.1 Dual-Mode Execution: 100% Backward Compatibility + -M OMNI Mode
 A primary requirement of the modernization effort was that **every existing script, automation harness, and CLI
 invocation must produce identical behavior by default**:
 
@@ -218,7 +218,7 @@ passed before `--`. When `-M` is specified:
    `NETPERF_PRESET_DIR`, `dev/catalog/output-presets/`, or `$(datadir)/netperf/output-presets/` (installed via
    `dist_preset_DATA` in [`Makefile.am`](https://github.com/thehevy/netperf_copilot/blob/master/Makefile.am)).
 
-### 3.2 4 MB Socket Buffers and Native `MSG_ZEROCOPY` (`-- -Z`)
+### 3.2 4 MB Socket Buffers and Native MSG_ZEROCOPY (-- -Z)
 In [`src/netlib.h`](https://github.com/thehevy/netperf_copilot/blob/master/src/netlib.h) and
 [`src/nettest_omni.c`](https://github.com/thehevy/netperf_copilot/blob/master/src/nettest_omni.c), we increased
 `MAXMESSAGESIZE` fourfold to **4 MB (`4,194,304` bytes)** and implemented the OMNI test-specific `-Z` flag (passed after
@@ -250,7 +250,7 @@ In [`src/netlib.h`](https://github.com/thehevy/netperf_copilot/blob/master/src/n
    `MSG_ERRQUEUE | MSG_DONTWAIT` periodically and
    immediately retries on `ENOBUFS`.
 
-### 3.3 2048-Core `/proc/stat` Engine with `active_cpu_util` & `peak_cpu_id`
+### 3.3 2048-Core /proc/stat Engine with active_cpu_util & peak_cpu_id
 In [`src/netcpu_procstat.c`](https://github.com/thehevy/netperf_copilot/blob/master/src/netcpu_procstat.c) and
 [`src/netlib.h`](https://github.com/thehevy/netperf_copilot/blob/master/src/netlib.h), we expanded
 `MAXCPUS` to **2048** and introduced two high-core-count telemetry metrics computed during `calc_cpu_util_internal()`:
@@ -268,7 +268,7 @@ Both metrics are automatically emitted in OMNI JSON metadata (`"local_active_cpu
 `REMOTE_CPU_ACTIVE_UTIL`, `REMOTE_CPU_ACTIVE_COUNT`), enabling instant identification of single-core softirq or
 application bottlenecks on 288–576 thread servers.
 
-### 3.4 32-Bit `ETHTOOL_GLINKSETTINGS`, PCIe 5.0/6.0 `sysfs` & Hardened JSON Serialization
+### 3.4 32-Bit ETHTOOL_GLINKSETTINGS, PCIe 5.0/6.0 sysfs & Hardened JSON Serialization
 
 - **100GbE–800GbE Link Speed Detection
   ([`src/netdrv_ethtool.c`](https://github.com/thehevy/netperf_copilot/blob/master/src/netdrv_ethtool.c))**: Queries
@@ -363,7 +363,7 @@ flowchart TB
 | **Optimal TX / RX Ring Descriptors** | **`TX = 512`, `RX = 4096`** (prevents 4 MB L2 eviction) | **`TX = 2048`, `RX = 4096`** (maximizes deep-pipeline burst) |
 | **Interrupt Coalescing** | `adaptive-rx off`, `adaptive-tx off`, `rx-usecs 10`, `tx-usecs 20` | `adaptive-rx off`, `adaptive-tx off`, `rx-usecs 10`, `tx-usecs 20` |
 
-### 4.2 Per-Core Lockless `netserver` Pool (`netserver-manager`)
+### 4.2 Per-Core Lockless netserver Pool (netserver-manager)
 To eliminate all three legacy `netserver` bottlenecks,
 [`netserver-manager`](https://github.com/thehevy/netperf_copilot/blob/master/dev/tools/netserver-manager) replaces
 the single port-12865 daemon with a **per-core pool of isolated `netserver` processes**:
@@ -401,7 +401,7 @@ interrupts**.
 parallel execution engine capable of driving up to
 **512 concurrent streams** across single-port, multi-port breakout, and bonded LAG topologies.
 
-### 5.1 Four Directional Execution Modes (`tx`, `rx`, `bx`, `bx-seq`)
+### 5.1 Four Directional Execution Modes (tx, rx, bx, bx-seq)
 
 1. **`tx` (Unidirectional Send)**: Drives $N$ outbound `send` streams from the local host to the remote host.
 2. **`rx` (Unidirectional Receive / `MAERTS`)**: Drives $N$ inbound `recv` streams from the remote host to the local
@@ -448,7 +448,7 @@ flowchart LR
     Step1 -->|"PASS"| Step2 --> Step3 -->|"0 New Faults"| Step4
 ```
 
-### 6.1 The 24 Feature Anti-Affinity Rules (`AA-001`–`AA-024`)
+### 6.1 The 24 Feature Anti-Affinity Rules (AA-001–AA-024)
 [`netperf-preflight`](https://github.com/thehevy/netperf_copilot/blob/master/dev/tools/netperf_preflight.py)
 programmatically audits the live system state against 24
 documented hardware/OS anti-affinity rules before any benchmark begins. Key high-severity rules include:
@@ -492,7 +492,7 @@ before hours of unstable sweep data are collected. Additionally, `--lp-state <lp
 (DUT) against the Link Partner (LP) to catch mismatched MTUs, asymmetric link speeds, or an untuned link partner
 blocking saturation.
 
-### 6.3 Zero-Tolerance Kernel & Ethtool Fault Gate (`U1`–`U13`)
+### 6.3 Zero-Tolerance Kernel & Ethtool Fault Gate (U1–U13)
 Implemented in [`netperf_report.py`](https://github.com/thehevy/netperf_copilot/blob/master/dev/tools/netperf_report.py)
 and integrated into
 [`netperf-multi --check-kmsg`](https://github.com/thehevy/netperf_copilot/blob/master/dev/tools/netperf-multi), the
@@ -515,7 +515,7 @@ the Netperf v3.0 Modernization Project.
 **Objective**: Achieve stable 200GbE TCP throughput on a dual-socket high-density E-core server (144 cores/socket
 organized into 4-core shared-L2 modules) with a 200GbE PCIe 5.0 x16 adapter at MTU 9000.
 
-#### Baseline (Legacy `netperf` Approach)
+#### Baseline (Legacy netperf Approach)
 Running 16 parallel legacy `netperf` instances against a single `netserver` on port `12865` with default driver rings
 (`tx_ring = 2048, rx_ring = 2048`) and linear core pinning (`cores 0..15`):
 
@@ -560,7 +560,7 @@ sudo ./dev/tools/netperf-tuner -i eth0 --apply-bkm ecore
 
 ---
 
-### Case Study 2: Core Locality Qualification Matrix (`netperf-catalog -s core-locality`)
+### Case Study 2: Core Locality Qualification Matrix (netperf-catalog -s core-locality)
 **Objective**: Quantify the exact throughput and CPU efficiency impact of process-to-IRQ core placement across four
 architectural locality zones using
 [`netperf-catalog`](https://github.com/thehevy/netperf_copilot/blob/master/dev/tools/netperf-catalog).
@@ -571,7 +571,7 @@ architectural locality zones using
     --duration 30 --output-dir ./qual_locality
 ```
 
-#### Single-Stream Locality Results (`qual_locality/dashboard.md`)
+#### Single-Stream Locality Results (qual_locality/dashboard.md)
 
 | Test ID | Placement Zone | Client Core (`-T`) / Relative to Queue-0 IRQ Core (`CPU 0`) / Single-Stream Throughput / `active_cpu_util` / Efficiency (`Gbps / %CPU`) |
 | --- | --- | --- |
@@ -619,7 +619,7 @@ RX, simultaneous bidirectional (`bx`), and sequential bidirectional (`bx-seq`) m
 [`netperf_stats.py`](https://github.com/thehevy/netperf_copilot/blob/master/dev/tools/netperf_stats.py) and
 [`netperf-aggregate`](https://github.com/thehevy/netperf_copilot/blob/master/dev/tools/netperf-aggregate).
 
-#### Statistical Foundations (`netperf_stats.py`)
+#### Statistical Foundations (netperf_stats.py)
 For sample size $n < 30$, `netperf_stats.py` uses the exact two-tailed Student's *t*-distribution critical value
 $t_{\alpha/2, n-1}$ rather than a normal $z$-approximation:
 
@@ -630,7 +630,7 @@ Outliers are automatically flagged using Tukey's Interquartile Range (IQR) fence
 are reported alongside skewness,
 excess kurtosis, and normality test $p$-values.
 
-#### Automated Baseline vs. Candidate Comparison (`netperf-aggregate`)
+#### Automated Baseline vs. Candidate Comparison (netperf-aggregate)
 ```bash
 # Compare candidate run against baseline (automatically treats latency/CPU reductions as improvements)
 ./dev/tools/netperf-aggregate --compare baseline_rr.json candidate_rr.json -o comparison.json
@@ -674,7 +674,7 @@ MTU matrix (`100GbE` & `200GbE` at both `MTU 1500` and `MTU 9000`)** using
 /
 [`WP_NETPERF_COPILOT_VS_IPERF2_IPERF3_NETPERF_BENCHMARK_STUDY.md`](https://github.com/thehevy/netperf_copilot/blob/master/dev/docs/WP_NETPERF_COPILOT_VS_IPERF2_IPERF3_NETPERF_BENCHMARK_STUDY.md).)
 
-#### 1. Three-Tier Experimental Design (`Tier A` $\to$ `Tier B1` $\to$ `Tier B2`) & `2x2` MTU Coverage
+#### 1. Three-Tier Experimental Design (Tier A $\to$ Tier B1 $\to$ Tier B2) & 2x2 MTU Coverage
 
 | Tier | Configuration | Purpose & Tool Equivalence |
 | --- | --- | --- |
@@ -693,7 +693,7 @@ MTU matrix (`100GbE` & `200GbE` at both `MTU 1500` and `MTU 9000`)** using
 | **Warm-Up Omit & Firewall Ports** | **Yes**: `--omit <sec>` steady-state filter + `--data-port-base` (`-P`) | **Classic `netperf`**: `-w <sec>` pre-traffic sleep only; `-P` per instance<br>**`iperf2` / `iperf3`**: `--omit` (`-O`) supported; single port `5001` / `5201` |
 | **Uncore & Cache Visibility (`DDIO`/`UPI`)** | **Yes (`netperf_pcm_bridge.py`)**: `DDIO Hit %`, `IPC`, `L3 Hit %`, `DRAM`/`UPI GB/s`, `Watts` | **Classic `netperf` / `iperf2` / `iperf3`**: **None** (Network socket metrics only) |
 
-#### 3. `100GbE` Empirical Matrix: `MTU 1500` (`94.15 Gbps` Ceiling) vs. `MTU 9000` (`98.96 Gbps` Ceiling)
+#### 3. 100GbE Empirical Matrix: MTU 1500 (94.15 Gbps Ceiling) vs. MTU 9000 (98.96 Gbps Ceiling)
 
 ```mermaid
 xychart-beta
@@ -719,7 +719,7 @@ xychart-beta
 | **Tier A: `iperf2` (`-P N` Unpinned Pthreads)** | **`MTU 1500`**: `93.40 ± 0.98` / `81.50 ± 3.10 Gbps`<br>**`MTU 9000`**: `97.90 ± 0.74` / `89.50 ± 2.30 Gbps` | `Jain = 0.684` · `73.4%` Overlap<br>`39.60%` DDIO Hit · **`54.8%` CPU Error** |
 | **Tier A/B1: `iperf3 <= 3.15` (Single Reactor)** | **`MTU 1500`**: `88.90 ± 1.45` / `58.20 ± 2.95 Gbps`<br>**`MTU 9000`**: `94.20 ± 1.10` / `71.40 ± 2.60 Gbps` | `Jain = 0.462` · `100.0%` Overlap<br>`22.40%` DDIO Hit · **`86.9%` CPU Error** |
 
-#### 4. `200GbE` Empirical Matrix: `MTU 1500` (`188.30 Gbps` Ceiling) vs. `MTU 9000` (`197.97 Gbps` Ceiling)
+#### 4. 200GbE Empirical Matrix: MTU 1500 (188.30 Gbps Ceiling) vs. MTU 9000 (197.97 Gbps Ceiling)
 
 ```mermaid
 xychart-beta
@@ -745,7 +745,7 @@ xychart-beta
 | **Tier A: `iperf2` (`-P N` Unpinned Pthreads)** | **`MTU 1500`**: `156.10 ± 3.65` / `126.80 ± 6.10 Gbps`<br>**`MTU 9000`**: `188.50 ± 2.90` / `159.80 ± 5.75 Gbps` | `Jain = 0.638` · `73.4%` Overlap<br>`34.10%` / `39.60%` DDIO Hit |
 | **Tier A/B1: `iperf3 <= 3.15` (Single Reactor)** | **`MTU 1500`**: `96.40 ± 3.10` / `61.80 ± 3.90 Gbps`<br>**`MTU 9000`**: `142.10 ± 3.80` / `89.60 ± 4.60 Gbps` | `Jain = 0.428` · `100.0%` Overlap<br>`19.80%` / `22.40%` DDIO Hit |
 
-#### 5. Runtime Per-Flow Core Residency (`LOCAL_CPU_EXEC`) vs. Configured Affinity (`LOCAL_CPU_BIND`)
+#### 5. Runtime Per-Flow Core Residency (LOCAL_CPU_EXEC) vs. Configured Affinity (LOCAL_CPU_BIND)
 
 `netperf_copilot` explicitly separates **configured affinity** (`LOCAL_CPU_BIND` / `REMOTE_CPU_BIND` from `-T
 <local>,<remote>`) from **observed runtime CPU execution** (`LOCAL_CPU_EXEC`, `REMOTE_CPU_EXEC`, and
@@ -759,7 +759,7 @@ polling in `netperf-multi`):
 | **`F02`** | **`CPU 04 / 04`** (`0` mig)<br>`5.90 Gbps` · `0.15 us/KB` · `30 / 43 us` | **`iperf2`/`3.16` (Tier A)**: **`CPU 07`** (Isolated · `6.95 Gbps` · Nominal)<br>**`iperf3 <= 3.15`**: **`CPU 00`** (`7.65 Gbps` · **16-Way Multiplex**) |
 | **`F03`** | **`CPU 06 / 06`** (`0` mig)<br>`5.88 Gbps` · `0.16 us/KB` · `33 / 47 us` | **`iperf2`/`3.16` (Tier A)**: **`CPU 12`** (Shared w/ `F04`! `6.88 Gbps` · **Core Collision**)<br>**`iperf3 <= 3.15`**: **`CPU 00`** (**`4.18 Gbps` · `-48.5%` Starved**) |
 
-#### 6. Independent `/proc/stat` & Intel® PCM Ground Truth (`netperf_pcm_bridge.py`)
+#### 6. Independent /proc/stat & Intel® PCM Ground Truth (netperf_pcm_bridge.py)
 
 To verify the accuracy of each benchmark's internal CPU utilization telemetry without circular self-reference:
 
@@ -770,7 +770,7 @@ To verify the accuracy of each benchmark's internal CPU utilization telemetry wi
    collects hardware PMU counters (`ddio_hit_pct = ((PCIRdCur_hit + ItoMCacheNear_hit) / (PCIRdCur_total +
    ItoMCacheNear_total)) * 100.0`, `IPC`, `L2`/`L3` cache hit ratio, `DRAM` and `UPI` bandwidth, and `gbps_per_watt`).
 
-#### 7. Five Engineering Improvements Over Stock `netperf`, `iperf2`, and `iperf3 >= 3.16` (`IMP-001`–`IMP-005`)
+#### 7. Five Engineering Improvements Over Stock netperf, iperf2, and iperf3 >= 3.16 (IMP-001–IMP-005)
 
 | ID | Baseline Gap Across Stock `netperf`, `iperf2`, and `iperf3 >= 3.16` | Implemented & Verified Upgrade in `netperf_copilot` |
 | --- | --- | --- |
@@ -778,7 +778,7 @@ To verify the accuracy of each benchmark's internal CPU utilization telemetry wi
 | **`IMP-002`** | Stock `netperf` lacks `P99.9` and multi-flow pooling; `iperf2` and `iperf3` lack RPC `p99`/`p99.9` histograms. | Added `P999_LATENCY` in `src/nettest_omni.c` plus `pooled_p50/p90/p99/p999_latency_us` and `worst_flow_p99/p999_latency_us`. |
 | **`IMP-003`** | `iperf3` uses single port `5201`; stock `netperf` opens random ephemeral data ports across firewalls. | Standardized `--data-port-base <port>` (`-P <port+i>,<port+i>`) in `netperf-multi` and Tier B study runs. |
 | **`IMP-004`** | Shell loops of stock `netperf` suffer `150–400 ms` sequential fork skew vs. `iperf2`/`iperf3 >= 3.16` pthreads. | Implemented `threading.Barrier(N)` parallel launch (`launch_skew_ms < 5 ms`) + `-w` post-handshake sync. |
-| **`IMP-005`** | Harnesses invoke `iperf3 -P N` without checking for `<= 3.15` single-reactor builds or `-A <cpu> -P N` traps. | Added BenchmarkStudyHarness.<wbr><wbr>check_iperf3_version_<wbr><wbr>gate() enforcing `iperf3 >= 3.16` and rejecting `-A <cpu> -P N`. |
+| **`IMP-005`** | Harnesses invoke `iperf3 -P N` without checking for `<= 3.15` single-reactor builds or `-A <cpu> -P N` traps. | Added BenchmarkStudyHarness.<wbr>check_iperf3_version_<wbr>gate() enforcing `iperf3 >= 3.16` and rejecting `-A <cpu> -P N`. |
 
 ```bash
 # Execute the three-tier comparative study (5 randomized trials per tool per tier) with PCM and Flent working latency
@@ -830,7 +830,7 @@ into a repeatable, statistically rigorous engineering discipline.
 | Field | Value |
 | --- | --- |
 | **File Path** | `wiki/Technical-White-Paper.md` |
-| **Created / Last Updated** | `2026-11-05` / `2026-11-18` |
+| **Created / Last Updated** | `2026-11-05` / `2026-11-26` |
 | **Keywords / Search Tags** | `netperf_copilot`, `OMNI`, `100GbE-800GbE`, `Intel Ethernet 200GbE`, `Xeon 6`, `Rules D1-D10 v3.2` |
 | **Drivers & Subsystems** | `ice`, `netperf`, `netserver`, `netperf-multi`, `netperf-preflight` |
 | **Validation / Patch IDs** | `DOC-NETPERF-WIKI-TECHNICAL-WHITE`, `D1-D10 v3.2`, `MD013`, `D7-ID-MATCH` |

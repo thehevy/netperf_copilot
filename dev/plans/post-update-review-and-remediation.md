@@ -1,8 +1,8 @@
 # Post-Update Repository Audit & Remediation Plan
 
 <!-- METADATA_HEADER_START -->
-- **Document ID**: `DOC-NETPERF-DEV-PLANS-POST-UPDATE-RE` | **Version**: `v7.0` | **Status**: `Active`
-- **Created Date**: `2026-11-05` | **Last Updated Date**: `2026-11-18`
+- **Document ID**: `DOC-NETPERF-DEV-PLANS-POST-UPDATE-RE` | **Version**: `v10.0` | **Status**: `Active`
+- **Created Date**: `2026-11-05` | **Last Updated Date**: `2026-11-26`
 - **Target Scope**: `netperf_copilot` High-Speed 100GbE–800GbE Qualification & Automation Suite
 - **Summary**: Technical documentation for Post-Update Repository Audit & Remediation Plan under Rules `D1`–`D10` `v3.2`.
 <!-- METADATA_HEADER_END -->
@@ -68,7 +68,7 @@ A comprehensive code and documentation audit of the updated repository identifie
 
 ## 2. Remediation Plan & Execution Checklist
 
-### Phase A: Core C Engine & Build System Fixes (`src/`)
+### Phase A: Core C Engine & Build System Fixes (src/)
 
 - [x] **A.1 Fix Linux Build Linkage (`src/Makefile.am`, `src/netdrv_ethtool.c` , `src/netslot_linux.c` ,
   `src/netsys_linux.c` )**:
@@ -85,7 +85,7 @@ A comprehensive code and documentation audit of the updated repository identifie
   - Align active CPU threshold in `src/netcpu_procstat.c` and `src/netlib.h` to `>= 5.0f` (`5.0%`) and change peak
     comparison to strict `>` so idle CPUs default to `peak_cpu_id = 0` .
 
-### Phase B: Python CLI Tools Fixes (`dev/tools/`)
+### Phase B: Python CLI Tools Fixes (dev/tools/)
 
 - [x] **B.1 `netperf_topology.py`**:
   - Align `select_layout_strategy()` and `get_bkm_parameters()` with `netperf_tuner.py` (`spread_l2` and
@@ -108,7 +108,7 @@ A comprehensive code and documentation audit of the updated repository identifie
   - Add `--export` alias for `--save-results` in `netperf-profile`.
   - Fix `-l` placement in `netperf-monitor` examples.
 
-### Phase C: Documentation & Wiki Alignment (`dev/docs/`, `wiki/`, `README.md`)
+### Phase C: Documentation & Wiki Alignment (dev/docs/, wiki/, README.md)
 
 - [x] **C.1 `dev/docs/TECHNICAL_WHITE_PAPER.md` & `wiki/Technical-White-Paper.md`**:
   - Align `AA-001`–`AA-024` table with `netperf_preflight.py`.
@@ -130,7 +130,7 @@ A comprehensive code and documentation audit of the updated repository identifie
 | Field | Value |
 | --- | --- |
 | **File Path** | dev/plans/post-update-<wbr>review-and-remediation.<wbr>md |
-| **Created / Last Updated** | `2026-11-05` / `2026-11-18` |
+| **Created / Last Updated** | `2026-11-05` / `2026-11-26` |
 | **Keywords / Search Tags** | `netperf_copilot`, `OMNI`, `100GbE-800GbE`, `Intel Ethernet 200GbE`, `Intel® Xeon® 6`, `Rules D1-D10 v3.2` |
 | **Drivers & Subsystems** | `ice`, `netperf`, `netserver`, `netperf-multi`, `netperf-preflight` |
 | **Validation / Patch IDs** | `DOC-NETPERF-DEV-PLANS-POST-UPDATE-RE`, `D1-D10 v3.2`, `MD013`, `D7-ID-MATCH` |

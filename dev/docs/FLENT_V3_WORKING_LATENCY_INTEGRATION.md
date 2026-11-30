@@ -1,15 +1,15 @@
-# Flent v3 Working-Latency (`RRUL`) & Burst-Convergence Integration Guide
+# Flent v3 Working-Latency (RRUL) & Burst-Convergence Integration Guide
 
 <!-- METADATA_HEADER_START -->
-- **Document ID**: `DOC-NETPERF-FLENT-V3-INTEGRATION` | **Version**: `v7.0` | **Status**: `Active`
-- **Created Date**: `2026-11-10` | **Last Updated Date**: `2026-11-18`
+- **Document ID**: `DOC-NETPERF-FLENT-V3-INTEGRATION` | **Version**: `v10.0` | **Status**: `Active`
+- **Created Date**: `2026-11-10` | **Last Updated Date**: `2026-11-26`
 - **Target Scope**: `netperf_copilot` High-Speed `100GbE`–`400GbE` Linux `net_dim` Working-Latency & Step-Burst Qualification
 - **Summary**: Guide to running Flent v3 (`flent.org`) working-latency (`RRUL`) and step-burst convergence tests powered by Modernized Netperf v3.0 (`-M -- -J`, `-D 0.2`, `-T lcpu,rcpu`, `-Y DSCP`, `-Z`).
 <!-- METADATA_HEADER_END -->
 
 ---
 
-## 1. Overview: Scaling Flent `RRUL` to `100GbE`–`400GbE` Fabrics
+## 1. Overview: Scaling Flent RRUL to 100GbE–400GbE Fabrics
 
 Benchmarking bulk throughput (`TCP_STREAM`) and unloaded request-response latency (`TCP_RR`) as isolated runs does not
 capture **Working Latency Under Load**—specifically, how `TCP_RR` and `UDP_RR` microsecond tail latency
@@ -53,7 +53,7 @@ flowchart LR
 
 ## 2. Supported Working-Latency & Step-Burst Profiles
 
-### 2.1 Realtime Response Under Load (`RRUL` Working Latency)
+### 2.1 Realtime Response Under Load (RRUL Working Latency)
 - Simultaneously executes:
   - `4` or `8` pinned `OMNI -d stream` (`TCP upload`) bulk streams across DiffServ `CS0`, `CS1`, `AF21`, `EF`
     (`-Y 0x00,0x00`, `0x20,0x20`, `0x48,0x48`, `0xb8,0xb8`),
@@ -62,7 +62,7 @@ flowchart LR
 - Computes aggregate bidirectional throughput (`bx_gbps`), Jain's fairness index across upload/download streams, and
   the **Working Latency Bloat Ratio** (`Loaded p99 / Unloaded p99`).
 
-### 2.2 `net_dim` Step-Burst Convergence (`15s` Step-Response Trajectory)
+### 2.2 net_dim Step-Burst Convergence (15s Step-Response Trajectory)
 - **Phase A (`t = 0 .. 5s`, Pre-Burst Idle RPC)**: Continuous `TCP_RR` latency probes run alone (`net_dim` remains at
   its low-latency floor).
 - **Phase B (`t = 5 .. 10s`, Line-Rate Elephant Burst)**: `8 TX + 8 RX` bulk streams start simultaneously (`sleep 5.00
@@ -73,7 +73,7 @@ flowchart LR
   how
   rapidly `net_dim` steps back down and restores baseline `TCP_RR` transaction rate and microsecond RTT.
 
-### 2.3 Standard Flent v3 `.flent.gz` Export
+### 2.3 Standard Flent v3 .flent.gz Export
 `build_flent_gz_payload()` and `save_flent_gz()` in
 [netperf_flent_bridge.py](../tools/netperf_flent_bridge.py) emit standard Flent v3 JSON data files (`.flent.gz`) with
 aligned `x_values`, `TCP upload sum`, `TCP download sum`, `TCP bidirectional sum`, `Ping (ms) avg`, `NIC IRQ/s`, and
@@ -88,7 +88,7 @@ aligned `x_values`, `TCP upload sum`, `TCP download sum`, `TCP bidirectional sum
 | --- | --- |
 | **File Path** | `dev/docs/FLENT_V3_WORKING_LATENCY_INTEGRATION.md` |
 | **Document ID** | `DOC-NETPERF-FLENT-V3-INTEGRATION` |
-| **Created / Last Updated** | `2026-11-10` / `2026-11-18` |
+| **Created / Last Updated** | `2026-11-10` / `2026-11-26` |
 | **Keywords / Search Tags** | `netperf_copilot`, `Flent v3`, `RRUL`, `Working Latency`, `Burst Convergence`, `OMNI`, `net_dim` |
 | **Drivers & Subsystems** | `ice`, `net_dim`, `netperf`, `netserver`, `netperf_flent_bridge.py` |
 | **Validation / Patch IDs** | `DOC-NETPERF-FLENT-V3-INTEGRATION`, `D1-D10 v3.2` |

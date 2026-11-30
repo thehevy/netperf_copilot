@@ -1,8 +1,8 @@
 # OMNI Test Reference Guide
 
 <!-- METADATA_HEADER_START -->
-- **Document ID**: `DOC-NETPERF-DEV-DOCS-OMNI-REFERENCE` | **Version**: `v7.0` | **Status**: `Active`
-- **Created Date**: `2026-11-05` | **Last Updated Date**: `2026-11-18`
+- **Document ID**: `DOC-NETPERF-DEV-DOCS-OMNI-REFERENCE` | **Version**: `v10.0` | **Status**: `Active`
+- **Created Date**: `2026-11-05` | **Last Updated Date**: `2026-11-26`
 - **Target Scope**: `netperf_copilot` High-Speed 100GbE–800GbE Qualification & Automation Suite
 - **Summary**: Technical documentation for OMNI Test Reference Guide under Rules `D1`–`D10` `v3.2`.
 <!-- METADATA_HEADER_END -->
@@ -63,7 +63,7 @@ SCTP_STREAM                    OMNI -d send -T sctp
 
 OMNI tests use the global `-t OMNI` option, then test-specific options after `--`.
 
-### Direction Option: `-d <direction>`
+### Direction Option: -d <direction>
 
 Controls the test pattern and direction relative to netperf process.
 
@@ -154,7 +154,7 @@ Combine multiple directions with `|` (OR operation):
 
 ---
 
-### Protocol Option: `-T <protocol>`
+### Protocol Option: -T <protocol>
 
 Explicitly sets the protocol for the test.
 
@@ -294,7 +294,7 @@ netperf -H server1 -- -T udp -d send -m 1472
 
 ---
 
-### Connection Option: `-c`
+### Connection Option: -c
 
 Includes connection establishment and tear-down in the test.
 
@@ -857,7 +857,7 @@ netperf-multi -H <host> -n <N> -- <omni-options>
 | Field | Value |
 | --- | --- |
 | **File Path** | `dev/docs/OMNI_REFERENCE.md` |
-| **Created / Last Updated** | `2026-11-05` / `2026-11-18` |
+| **Created / Last Updated** | `2026-11-05` / `2026-11-26` |
 | **Keywords / Search Tags** | `netperf_copilot`, `OMNI`, `100GbE-800GbE`, `Intel Ethernet 200GbE`, `Intel® Xeon® 6`, `Rules D1-D10 v3.2` |
 | **Drivers & Subsystems** | `ice`, `netperf`, `netserver`, `netperf-multi`, `netperf-preflight` |
 | **Validation / Patch IDs** | `DOC-NETPERF-DEV-DOCS-OMNI-REFERENCE`, `D1-D10 v3.2`, `MD013`, `D7-ID-MATCH` |

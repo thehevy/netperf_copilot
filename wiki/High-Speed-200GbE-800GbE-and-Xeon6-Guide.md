@@ -1,8 +1,8 @@
 # High-Speed 200GbE–800GbE and Intel® Xeon® 6 Guide
 
 <!-- METADATA_HEADER_START -->
-- **Document ID**: `DOC-NETPERF-WIKI-HIGH-SPEED-200GBE-800GBE` | **Version**: `v8.0` | **Status**: `Active`
-- **Created Date**: `2026-11-05` | **Last Updated Date**: `2026-11-18`
+- **Document ID**: `DOC-NETPERF-WIKI-HIGH-SPEED-200GBE-800GBE` | **Version**: `v12.0` | **Status**: `Active`
+- **Created Date**: `2026-11-05` | **Last Updated Date**: `2026-11-26`
 - **Target Scope**: `netperf_copilot` High-Speed 100GbE–800GbE Qualification & Automation Suite
 - **Summary**: Technical documentation for High-Speed 200GbE–800GbE and Intel Xeon 6 Guide under Rules `D1`–`D10` `v3.2`.
 <!-- METADATA_HEADER_END -->
@@ -27,7 +27,7 @@ the optimal core layout:
 | **Xeon 6 Shared-L2 E-Core** (`Xeon 6 E-Core`) | E-Core (No SMT, 4 cores share 4 MB L2 module) | `spread_l2` (1–2 cores per 4-core L2 module before filling siblings)<br>**Optimal `ice` TX Ring**: **512** (`rx 4096`)<br>**Stream Sweet Spot (200GbE)**: **16 streams** (~35 Gbps/flow, ~189.4 Gbps aggregate) |
 | **Xeon 6 Multi-Core P-Core** (`Xeon 6 P-Core`) | P-Core (2-way SMT, dedicated 2 MB L2 per core) | `spread_step2` (physical cores only, filtering SMT siblings >= 128)<br>**Optimal `ice` TX Ring**: **2048** (`rx 4096`)<br>**Stream Sweet Spot (200GbE)**: **8–16 streams** (~52 Gbps/flow, ~191.2 Gbps aggregate) |
 
-### Why E-Core Needs `tx_ring=512` and `spread_l2`
+### Why E-Core Needs tx_ring=512 and spread_l2
 
 - **L2 Cache Contention**: On Shared-L2 E-Core, 4 consecutive physical cores (`[0,1,2,3]`, `[4,5,6,7]`
   , ...) share a single L2 cache and L2-to-mesh interface. Packing 8 streams onto cores `0..7` saturates two L2 modules
@@ -38,7 +38,7 @@ the optimal core layout:
 
 ---
 
-## 2. Eliminating the 3 Load Partner (`netserver`) Bottlenecks
+## 2. Eliminating the 3 Load Partner (netserver) Bottlenecks
 
 In 200GbE+ qualification testing, the Load Partner (LP) running `netserver` is frequently the hidden bottleneck:
 
@@ -49,7 +49,7 @@ In 200GbE+ qualification testing, the Load Partner (LP) running `netserver` is f
 3. **Cross-NUMA Memory Allocation**: If `netserver` forks without `--membind=<nic_numa>` , socket receive buffers
    allocate on a remote NUMA node across UPI/mesh links.
 
-### Solution: `netserver-manager` Per-Core Pool (`18600 + core`)
+### Solution: netserver-manager Per-Core Pool (18600 + core)
 Run `netserver-manager` on the Load Partner to launch one `numactl` -pinned `netserver` daemon per non-IRQ physical core
 on the network adapter's local NUMA node:
 
@@ -70,7 +70,7 @@ Each instance on core `C` listens on port `18600 + C` . When `netperf-multi` run
 
 ---
 
-## 3. Automated Platform & `ice` Driver BKM Tuning (`netperf-tuner`)
+## 3. Automated Platform & ice Driver BKM Tuning (netperf-tuner)
 
 Use `netperf-tuner` to apply all validated Intel 100GbE/200GbE (`ice`) and Linux kernel BKMs in one step:
 
@@ -98,9 +98,9 @@ What `netperf-tuner` configures:
 
 ---
 
-## 4. Bidirectional (`bx`), Multi-Adapter (600GbE), and OCP 8x25GbE Breakout Workflows
+## 4. Bidirectional (bx), Multi-Adapter (600GbE), and OCP 8x25GbE Breakout Workflows
 
-### Simultaneous Bidirectional (`--direction bx`)
+### Simultaneous Bidirectional (--direction bx)
 Allocates disjoint TX and RX physical cores so sender and receiver streams never contend on the same core or L2 module:
 ```bash
 ./dev/tools/netperf-multi -H 192.168.10.2 -i ens801f0np0 -t OMNI \
@@ -159,7 +159,7 @@ BKM invariants (implemented in `dev/tools/netperf_benchmark_study.py`):
 | Field | Value |
 | --- | --- |
 | **File Path** | wiki/High-Speed-200GbE-800<wbr>GbE-and-Xeon6-Guide.md |
-| **Created / Last Updated** | `2026-11-05` / `2026-11-18` |
+| **Created / Last Updated** | `2026-11-05` / `2026-11-26` |
 | **Keywords / Search Tags** | `netperf_copilot`, `OMNI`, `100GbE-800GbE`, `Intel Ethernet 200GbE`, `Xeon 6`, `Rules D1-D10 v3.2` |
 | **Drivers & Subsystems** | `ice`, `netperf`, `netserver`, `netperf-multi`, `netperf-preflight` |
 | **Validation / Patch IDs** | `DOC-NETPERF-WIKI-HIGH-SPEED-200GBE-800GBE`, `D1-D10 v3.2`, `MD013`, `D7-ID-MATCH` |

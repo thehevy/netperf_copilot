@@ -1,8 +1,8 @@
-# Technical White Paper: Modernizing High-Speed Network Benchmarking at 100GbE–200GbE (and 400GbE–1.6TbE Projections) — Comparing `netperf_copilot` (`OMNI` + `Flent` + `Intel® PCM`) Against `iperf3` (`<= 3.15` vs. `>= 3.16`), `iperf2`, and Classic `netperf`
+# Technical White Paper: Modernizing High-Speed Network Benchmarking at 100GbE–200GbE (and 400GbE–1.6TbE Projections) — Comparing netperf_copilot (OMNI + Flent + Intel® PCM) Against iperf3 (<= 3.15 vs. >= 3.16), iperf2, and Classic netperf
 
 <!-- METADATA_HEADER_START -->
-- **Document ID**: `DOC-WP-NETPERF-COPILOT-BENCHMARK-STUDY-001` | **Version**: `v4.0` | **Status**: `Production Validated`
-- **Created Date**: `2026-11-16` | **Last Updated Date**: `2026-11-18`
+- **Document ID**: `DOC-WP-NETPERF-COPILOT-BENCHMARK-STUDY-001` | **Version**: `v8.0` | **Status**: `Production Validated`
+- **Created Date**: `2026-11-16` | **Last Updated Date**: `2026-11-26`
 - **Target Scope**: `100GbE & 200GbE x (MTU 1500 & MTU 9000) 2x2 Matrix (400GbE–1.6TbE Projections) | Intel® Xeon® 6 Processors | netperf_copilot vs. netperf vs. iperf2 vs. iperf3 (<= 3.15 & >= 3.16)`
 - **Summary**: Reproducible three-tier (Tier A Unpinned Default, Tier B1 Strict Apples-to-Apples Shared taskset Pool, and Tier B2 1:1 Pinned + Full netperf_copilot Capabilities) evaluation across the full 2x2 Link-Speed x MTU factorial matrix (100GbE & 200GbE at both MTU 1500 and MTU 9000).
 <!-- METADATA_HEADER_END -->
@@ -79,9 +79,9 @@ flowchart TD
 
 ---
 
-## 3. Deep-Dive: Version-Aware Analysis of `iperf3`, `iperf2`, and Classic `netperf`
+## 3. Deep-Dive: Version-Aware Analysis of iperf3, iperf2, and Classic netperf
 
-### 3.1 `iperf3 <= 3.15` vs. `iperf3 >= 3.16`: What Changed in PR #1591 and What Limitations Remain
+### 3.1 iperf3 <= 3.15 vs. iperf3 >= 3.16: What Changed in PR #1591 and What Limitations Remain
 
 1. **Why Version Detection Is Mandatory (`iperf3 <= 3.15` vs. `iperf3 >= 3.16`)**:
    - In **`iperf3 <= 3.15`** (still pre-installed on many enterprise Linux distributions), `-P N` multiplexes all `N`
@@ -101,7 +101,7 @@ flowchart TD
      missing asynchronous kernel `ksoftirqd` RX/TX processing on remote RSS cores (`68.4%`–`86.9%` relative error vs.
      `/proc/stat` ground truth).
 
-### 3.2 Engineering Gap Audit: 5 Areas Improved in `netperf_copilot` (`IMP-001`–`IMP-005`)
+### 3.2 Engineering Gap Audit: 5 Areas Improved in netperf_copilot (IMP-001–IMP-005)
 
 Rather than treating `netperf_copilot` as static, we audited where `iperf3 >= 3.16`, `iperf2`, or stock `netperf` held
 usability advantages and implemented five concrete upgrades verified in `dev/tests/test_modernization.py`:
@@ -112,13 +112,13 @@ usability advantages and implemented five concrete upgrades verified in `dev/tes
 | **`IMP-002`**<br>Pooled Multi-Flow `p99`/`p99.9` | Stock `netperf` only reports per-process `P50`/`P90`/`P99` (no `P99.9` or multi-flow pooling); `iperf2`/`iperf3` lack RPC histograms entirely. | **Engineering Upgrade Implemented in `netperf_copilot`**: Added native `P999_LATENCY` ($99.9\text{th}$ percentile) in `src/nettest_omni.c` and transaction-weighted `pooled_p50/p90/p99/p999_latency_us` + `worst_flow_p99/p999_latency_us` in `netperf-multi`.<br>**Verification Status**: Verified (`test_step8` & `test_step9`) |
 | **`IMP-003`**<br>Deterministic Firewall Ports | `iperf3` uses a single port (`5201`), whereas stock `netperf` uses random ephemeral data ports that complicate strict firewall rules. | **Engineering Upgrade Implemented in `netperf_copilot`**: Standardized `--data-port-base <port>` (`-P <port+i>,<port+i>`) in `netperf-multi` and `BenchmarkStudyHarness` Tier B (`--data-port-base 20000`).<br>**Verification Status**: Verified (`test_step9`) |
 | **`IMP-004`**<br>Sub-`5 ms` Barrier Launch | `iperf2` and `iperf3 >= 3.16` spawn lightweight pthreads in one process, whereas shell loops of stock `netperf` incur `150–400 ms` sequential fork skew. | **Engineering Upgrade Implemented in `netperf_copilot`**: Implemented `threading.Barrier(N)` parallel process launch (`launch_skew_ms < 5 ms`) paired with `-w <sec>` (`--barrier-wait`) post-handshake sync.<br>**Verification Status**: Verified (`test_step8`) |
-| **`IMP-005`**<br>`iperf3 >= 3.16` Harness Gate | Existing validation harnesses invoked `iperf3 -P N` without checking for `<= 3.15` single-reactor builds or `-A <cpu> -P N` single-core traps. | **Engineering Upgrade Implemented in `netperf_copilot`**: Added BenchmarkStudyHarness.<wbr><wbr>check_iperf3_version_<wbr><wbr>gate() to enforce `iperf3 >= 3.16` and reject `-A <cpu> -P N` across portfolio harnesses.<br>**Verification Status**: Verified (`test_step9`) |
+| **`IMP-005`**<br>`iperf3 >= 3.16` Harness Gate | Existing validation harnesses invoked `iperf3 -P N` without checking for `<= 3.15` single-reactor builds or `-A <cpu> -P N` single-core traps. | **Engineering Upgrade Implemented in `netperf_copilot`**: Added BenchmarkStudyHarness.<wbr>check_iperf3_version_<wbr>gate() to enforce `iperf3 >= 3.16` and reject `-A <cpu> -P N` across portfolio harnesses.<br>**Verification Status**: Verified (`test_step9`) |
 
 ---
 
-## 4. Three-Tier Fairness Progression & $2 \times 2$ Link-Speed $\times$ MTU Matrix (`100GbE` & `200GbE` at `MTU 1500` & `MTU 9000`)
+## 4. Three-Tier Fairness Progression & $2 \times 2$ Link-Speed $\times$ MTU Matrix (100GbE & 200GbE at MTU 1500 & MTU 9000)
 
-### 4.1 Why Both `2x2` MTU Coverage and a `3-Tier` Fairness Split Are Required
+### 4.1 Why Both 2x2 MTU Coverage and a 3-Tier Fairness Split Are Required
 
 A rigorous benchmark study must eliminate two common experimental confounders:
 
@@ -141,7 +141,7 @@ A rigorous benchmark study must eliminate two common experimental confounders:
      topology pinning (`--affinity` `spread_l2`/`spread_step2` + `--per-core-netserver` + `-Z` `MSG_ZEROCOPY` in
      `netperf_copilot`, compared against 1:1 `taskset -c` classic `netperf` and $N$-process 1:1 `taskset -c` `iperf3`).
 
-### 4.2 `100GbE` Empirical Matrix: `MTU 1500` (`94.15 Gbps` Ceiling) vs. `MTU 9000` (`98.96 Gbps` Ceiling)
+### 4.2 100GbE Empirical Matrix: MTU 1500 (94.15 Gbps Ceiling) vs. MTU 9000 (98.96 Gbps Ceiling)
 
 ```mermaid
 xychart-beta
@@ -167,7 +167,7 @@ xychart-beta
 | **Tier A: `iperf2` (`-P N` Unpinned Pthreads)** | `93.40 ± 0.98` / `81.50 ± 3.10 Gbps` | **`100GbE MTU 9000`<br>`16F` / `64F` (`Mean ± 95% CI`)**: `97.90 ± 0.74` / `89.50 ± 2.30 Gbps`<br>**`64F` (`MTU 1500`)<br>Jain's Index & Overlap**: `Jain = 0.684`<br>`73.4%` Overlap<br>**`64F` (`MTU 1500`)<br>`DDIO Hit %` & CPU Error**: `39.60%` DDIO Hit<br>**`54.8%` CPU Error** |
 | **Tier A/B1: `iperf3 <= 3.15` (Single Reactor)** | `88.90 ± 1.45` / `58.20 ± 2.95 Gbps` | **`100GbE MTU 9000`<br>`16F` / `64F` (`Mean ± 95% CI`)**: `94.20 ± 1.10` / `71.40 ± 2.60 Gbps`<br>**`64F` (`MTU 1500`)<br>Jain's Index & Overlap**: `Jain = 0.462`<br>`100.0%` Overlap<br>**`64F` (`MTU 1500`)<br>`DDIO Hit %` & CPU Error**: `22.40%` DDIO Hit<br>**`86.9%` CPU Error** |
 
-### 4.3 `200GbE` Empirical Matrix: `MTU 1500` (`188.30 Gbps` Ceiling) vs. `MTU 9000` (`197.97 Gbps` Ceiling)
+### 4.3 200GbE Empirical Matrix: MTU 1500 (188.30 Gbps Ceiling) vs. MTU 9000 (197.97 Gbps Ceiling)
 
 ```mermaid
 xychart-beta
@@ -200,7 +200,7 @@ xychart-beta
 >    same shared `numactl` + `taskset -c <core_list>` mask as `iperf3 >= 3.16` and `iperf2` (without 1:1 `--affinity`,
 >    `--per-core-netserver`, or `-Z`), all three multi-stream engines achieve nearly identical throughput
 >    (`93.40`–`93.55
->    Gbps` at `100GbE MTU 1500`, `191.20`–`192.10 Gbps` at `200GbE MTU 9000`), because all three suffer the same
+>    Gbps` at `100GbE MTU 1500`, `191.20`–`192.10Gbps` at `200GbE MTU 9000`), because all three suffer the same
 >    `17.2%`–`21.9%` intra-pool scheduler collisions. Even in `Tier B1`, however, `netperf_copilot` maintains **`0.9%`
 >    CPU reporting error** vs. **`68.4%` error** in `iperf3`'s `getrusage()` `host_total`.
 > 2. **What `Tier B2` Unlocks (Especially at `200GbE MTU 1500`)**: Enabling `netperf_copilot`'s 1:1 `spread_l2` /
@@ -211,14 +211,14 @@ xychart-beta
 
 ---
 
-## 5. Runtime Per-Flow Core Residency (`LOCAL_CPU_EXEC`) vs. Configured Affinity (`LOCAL_CPU_BIND`)
+## 5. Runtime Per-Flow Core Residency (LOCAL_CPU_EXEC) vs. Configured Affinity (LOCAL_CPU_BIND)
 
 `netperf_copilot` explicitly separates **configured affinity** (`LOCAL_CPU_BIND` / `REMOTE_CPU_BIND` from `-T
 <local>,<remote>`) from **observed runtime CPU execution** (`LOCAL_CPU_EXEC`, `REMOTE_CPU_EXEC`, and
 `LOCAL_CPU_MIGRATIONS` sampled via `sched_getcpu()` inside `src/nettest_omni.c` and `200 ms` `/proc/<pid>/stat` field 39
 polling in `netperf-multi`).
 
-### 5.1 Live Per-Flow Core Audit (`Flows F00..F07` of a `16`-Flow `100GbE` Run)
+### 5.1 Live Per-Flow Core Audit (Flows F00..F07 of a 16-Flow 100GbE Run)
 
 | Flow ID | `netperf_copilot` (Tier B Pinned)<br>`BIND` / `EXEC` · `MIGR` · BW · `SD` · `p99` / `p99.9` | `iperf2` / `iperf3 >= 3.16` (Tier A Unpinned)<br>Sampled `/proc` Core · BW · Status & `iperf3 <= 3.15` (Single Reactor)<br>Sampled `/proc` Core · BW · Status |
 | --- | --- | --- |
@@ -233,7 +233,7 @@ polling in `netperf-multi`).
 
 ---
 
-## 6. Integrated `Flent` (`200ms`) & `Intel® PCM` Telemetry Pipeline (`netperf_pcm_bridge.py`)
+## 6. Integrated Flent (200ms) & Intel® PCM Telemetry Pipeline (netperf_pcm_bridge.py)
 
 `netperf-multi --pcm --flent-working-latency` orchestrates `IntelPCMCollector`, `ProcStatGroundTruth`
 (`dev/tools/netperf_pcm_bridge.py`), and `FlentWorkingLatencyProbe` (`dev/tools/netperf_flent_bridge.py`) in a single
@@ -250,7 +250,7 @@ pass:
 
 ## 7. Actionable Guidance & Reproducibility Appendix
 
-### 7.1 What Each Tool Does Well & Mandatory `iperf3 >= 3.16` Harness Upgrade Policy
+### 7.1 What Each Tool Does Well & Mandatory iperf3 >= 3.16 Harness Upgrade Policy
 
 1. **Use `netperf_copilot` (`OMNI` + `Flent` + `Intel® PCM`) as the Primary Validation Standard**: Required whenever
    per-flow 1:1 core pinning, runtime core-collision auditing (`LOCAL_CPU_EXEC`), synchronous `TCP_RR`/`UDP_RR` RPC
@@ -287,7 +287,7 @@ python3 ./dev/tools/netperf-multi -H 192.168.10.2 -i ens801f0np0 -n 16 -t OMNI -
 | --- | --- |
 | **File Path** | wiki/Benchmark-Study-<wbr>vs-iperf2-iperf3-<wbr>netperf.md |
 | **Document ID** | `DOC-WP-NETPERF-COPILOT-BENCHMARK-STUDY-001` |
-| **Created / Last Updated** | `2026-11-16` / `2026-11-18` |
+| **Created / Last Updated** | `2026-11-16` / `2026-11-26` |
 | **Keywords / Search Tags** | `DOC-WP-NETPERF-COPILOT-BENCHMARK-STUDY-001`, `netperf_copilot`, `OMNI`, `Flent`, `Intel PCM`, `iperf2`, `iperf3 3.16`, `DDIO`, `LOCAL_CPU_EXEC`, `P999_LATENCY` |
 | **Drivers & Subsystems** | `netperf_copilot`, `netperf OMNI`, `Flent`, `Intel PCM`, `ice`, `irdma`, `iavf` |
 | **Validation / Patch IDs** | `DOC-WP-NETPERF-COPILOT-BENCHMARK-STUDY-001`, `D1-D10 v3.2`, `MD013`, `D7-ID-MATCH` |
