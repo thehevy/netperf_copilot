@@ -6,7 +6,7 @@ netserver-manager - CLI wrapper for Topology-Aware Per-Core Netserver Pool Manag
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from netserver_manager import main
 
 if __name__ == "__main__":

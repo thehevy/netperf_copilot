@@ -651,8 +651,8 @@ Examples:
 
 Template Syntax (Jinja2):
   Variables:     {{ variable }}
-  Loops:         {% for item in items %} ... {% endfor %}
-  Conditionals:  {% if condition %} ... {% endif %}
+  Loops:         {%% for item in items %%} ... {%% endfor %%}
+  Conditionals:  {%% if condition %%} ... {%% endif %%}
   Filters:       {{ value|format_throughput }}
 
 Available Filters:

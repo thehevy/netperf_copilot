@@ -612,7 +612,7 @@ For more information, see dev/docs/MONITORING.md
     # Configuration
     parser.add_argument('--netperf', default='netperf',
                        help='Path to netperf binary (default: netperf)')
-    parser.add_argument('-l', '--length', type=int, default=60,
+    parser.add_argument('-l', '-d', '--length', dest='length', type=int, default=60,
                        help='Test duration in seconds (default: 60)')
     parser.add_argument('--refresh', type=float, default=0.5,
                        help='Display refresh rate in seconds (default: 0.5)')

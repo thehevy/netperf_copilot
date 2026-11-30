@@ -383,8 +383,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                         help="Write core-to-port mapping JSON to FILE")
 
     action = parser.add_mutually_exclusive_group(required=False)
-    action.add_argument("--action", choices=["start", "stop", "verify", "plan"],
-                        help="Action to perform: start, stop, verify, or plan")
+    action.add_argument("--action", choices=["start", "stop", "verify", "plan", "status"],
+                        help="Action to perform: start, stop, verify (or status), or plan")
     action.add_argument("--start", action="store_true", help="Start per-core pinned netserver pool")
     action.add_argument("--stop", action="store_true", help="Stop all netserver instances")
     action.add_argument("--verify", action="store_true", help="Verify running netserver pool hygiene")
@@ -396,7 +396,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("-v", "--verbose", action="store_true", help="Verbose output")
     args = parser.parse_args(argv)
     if args.action:
-        setattr(args, args.action, True)
+        setattr(args, "verify" if args.action == "status" else args.action, True)
     if not (args.start or args.stop or args.verify or args.plan):
         parser.error("one of the arguments --action --start --stop --verify --plan is required")
 

@@ -1290,6 +1290,36 @@ class TestNetperfModernization(unittest.TestCase):
             self.assertIn("non_default_tunings", cat_json)
             self.assertIn("non_default_tunings", cat_json["results"][0])
 
+    def test_step12_wiki_cli_examples_compatibility(self) -> None:
+        """Verify wiki/docs CLI flag variants work across netserver-manager, netperf-monitor, and netperf-template."""
+        import subprocess
+        import sys
+        from unittest import mock
+        from netserver_manager import main as ns_main
+        import netperf_catalog
+
+        self.assertEqual(ns_main(["-i", "eth0", "--action", "plan", "-n", "32", "--base-port", "18600"]), 0)
+        self.assertEqual(ns_main(["--plan", "-i", "eth0", "--base-port", "18600", "--count", "32"]), 0)
+        with mock.patch("netserver_manager.NetserverPoolManager.verify_pool", return_value={"healthy": True}):
+            self.assertEqual(ns_main(["--action", "status", "-i", "eth0", "--base-port", "18600"]), 0)
+
+        with mock.patch.object(netperf_monitor.NetperfMonitor, "monitor_live") as mock_live, \
+             mock.patch.object(netperf_monitor.sys, "argv", ["netperf-monitor", "-d", "60", "-H", "192.0.2.10", "--", "-d", "send"]):
+            self.assertEqual(netperf_monitor.main(), 0)
+        mock_live.assert_called_once_with("192.0.2.10", ["-d", "send"], 60)
+
+        self.assertEqual(
+            netperf_catalog.main(["-H", "192.0.2.10", "-i", "eth0", "-s", "core-locality", "--duration", "30", "--dry-run"]),
+            0,
+        )
+        tmpl_help = subprocess.run(
+            [sys.executable, str(TOOLS_DIR / "netperf-template"), "--help"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        self.assertEqual(tmpl_help.returncode, 0, tmpl_help.stderr)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
