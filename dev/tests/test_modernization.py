@@ -1320,6 +1320,37 @@ class TestNetperfModernization(unittest.TestCase):
         )
         self.assertEqual(tmpl_help.returncode, 0, tmpl_help.stderr)
 
+    def test_step12_tuner_devlink_capability_probing(self) -> None:
+        """Verify NetperfTuner skips unsupported devlink params and honors supported cmode."""
+        import subprocess
+        from unittest import mock
+        import netperf_tuner
+
+        devlink_out = (
+            "pci/0000:6e:00.0:\n"
+            "  name fw.mgmt.minsrev type driver-specific\n"
+            "    values:\n"
+            "      cmode permanent value 1\n"
+            "  name tx_scheduling_layers type driver-specific\n"
+            "    values:\n"
+            "      cmode permanent value 5\n"
+        )
+        show_proc = subprocess.CompletedProcess(args=["devlink"], returncode=0, stdout=devlink_out, stderr="")
+        topo = TopologyAnalyzer.from_topology_snapshot(PCORE_SMT_SNAPSHOT)
+        tuner = netperf_tuner.NetperfTuner(interface="ens801f0np0", topology=topo, pci_bdf="0000:6e:00.0")
+        with mock.patch.object(netperf_tuner.subprocess, "run", return_value=show_proc):
+            plan = tuner.build_tuning_plan("mtu1500")
+            sweep_cmd = tuner.build_knob_command("tx_sched_layers", 9)
+
+        flat_cmds = [" ".join(c) for c in plan.commands]
+        self.assertFalse(any("msix_vec_per_pf_max" in c for c in flat_cmds))
+        self.assertFalse(any("tx_scheduling_layers" in c for c in flat_cmds))
+        self.assertEqual(plan.parameters["rx_usecs"], 4)
+        self.assertEqual(
+            sweep_cmd,
+            ["devlink", "dev", "param", "set", "pci/0000:6e:00.0", "name", "tx_scheduling_layers", "value", "9", "cmode", "permanent"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

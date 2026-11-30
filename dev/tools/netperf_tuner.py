@@ -93,6 +93,70 @@ class NetperfTuner:
         self.pci_bdf = pci_bdf or (if_topo.pci_bdf if if_topo and if_topo.pci_bdf else "0000:00:00.0")
         self.numa_node = if_topo.numa_node if if_topo else 0
 
+    def _probe_devlink_params(self) -> Dict[str, Dict[str, str]]:
+        """Query live devlink dev param capabilities -> {param_name: {cmode: value}}."""
+        if not self.pci_bdf or self.pci_bdf == "0000:00:00.0":
+            return {}
+        try:
+            proc = subprocess.run(
+                ["devlink", "dev", "param", "show", f"pci/{self.pci_bdf}"],
+                check=False,
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+        except (subprocess.TimeoutExpired, OSError):
+            return {}
+        if proc.returncode != 0 or not proc.stdout:
+            return {}
+
+        params: Dict[str, Dict[str, str]] = {}
+        current_param: Optional[str] = None
+        for raw in proc.stdout.splitlines():
+            line = raw.strip()
+            if line.startswith("name "):
+                parts = line.split()
+                if len(parts) >= 2:
+                    current_param = parts[1]
+                    params.setdefault(current_param, {})
+            elif current_param and line.startswith("cmode "):
+                parts = line.split()
+                if len(parts) >= 4 and parts[2] == "value":
+                    params[current_param][parts[1]] = parts[3]
+        return params
+
+    def _select_devlink_cmode(self, cmodes: Dict[str, str], default: str = "runtime") -> str:
+        """Select supported cmode in runtime -> driverinit -> permanent order."""
+        for candidate in ("runtime", "driverinit", "permanent"):
+            if candidate in cmodes:
+                return candidate
+        return next(iter(cmodes), default)
+
+    def _append_devlink_command(
+        self,
+        commands: List[List[str]],
+        devlink_caps: Dict[str, Dict[str, str]],
+        param_name: str,
+        desired_value: Any,
+        default_cmode: str,
+    ) -> None:
+        """Append devlink set command when offline or when supported and not already set."""
+        desired_str = str(desired_value)
+        if not devlink_caps:
+            commands.append([
+                "devlink", "dev", "param", "set", f"pci/{self.pci_bdf}",
+                "name", param_name, "value", desired_str, "cmode", default_cmode,
+            ])
+            return
+        cmodes = devlink_caps.get(param_name)
+        if not cmodes or desired_str in cmodes.values():
+            return
+        cmode = self._select_devlink_cmode(cmodes, default_cmode)
+        commands.append([
+            "devlink", "dev", "param", "set", f"pci/{self.pci_bdf}",
+            "name", param_name, "value", desired_str, "cmode", cmode,
+        ])
+
     def resolve_bkm_profile(self, requested_profile: str = "auto") -> Dict[str, Any]:
         """Resolve BKM parameters for 'auto', 'ecore', 'pcore', or 'mtu1500'."""
         req = requested_profile.lower().strip()
@@ -140,7 +204,7 @@ class NetperfTuner:
                 "arch_type": self.topology.arch_type,
                 "tx_ring": 2048,
                 "rx_ring": 4096,
-                "rx_usecs": 5,
+                "rx_usecs": 4,
                 "tx_usecs": 10,
                 "adaptive_rx": "off",
                 "adaptive_tx": "off",
@@ -166,22 +230,21 @@ class NetperfTuner:
             sysctls["net.core.busy_poll"] = str(params["busy_poll"])
             sysctls["net.core.busy_read"] = str(params["busy_poll"])
 
+        devlink_caps = self._probe_devlink_params()
         commands: List[List[str]] = [
             # 1. Stop irqbalance so manual IRQ affinity is preserved
             ["systemctl", "stop", "irqbalance"],
             # 2. Set CPU frequency governor to performance
             ["cpupower", "frequency-set", "-g", "performance"],
-            # 3. Configure ice devlink parameters (MSI-X vectors and 5-layer TX scheduler)
-            [
-                "devlink", "dev", "param", "set", f"pci/{self.pci_bdf}",
-                "name", "msix_vec_per_pf_max", "value", str(params["msix_vec_per_pf_max"]),
-                "cmode", "driverinit",
-            ],
-            [
-                "devlink", "dev", "param", "set", f"pci/{self.pci_bdf}",
-                "name", "tx_scheduling_layers", "value", str(params["tx_scheduling_layers"]),
-                "cmode", "runtime",
-            ],
+        ]
+        # 3. Configure supported ice devlink parameters when not already at target value
+        self._append_devlink_command(
+            commands, devlink_caps, "msix_vec_per_pf_max", params["msix_vec_per_pf_max"], "driverinit"
+        )
+        self._append_devlink_command(
+            commands, devlink_caps, "tx_scheduling_layers", params["tx_scheduling_layers"], "runtime"
+        )
+        commands.extend([
             # 4. Configure RSS combined channels
             ["ethtool", "-L", self.interface, "combined", str(params["channels"])],
             # 5. Configure RX/TX descriptor rings (E-core TX=512 vs P-core TX=2048)
@@ -220,7 +283,7 @@ class NetperfTuner:
                 f"elif command -v set_irq_affinity >/dev/null 2>&1; then "
                 f"set_irq_affinity local {self.interface}; fi",
             ],
-        ]
+        ])
 
         for k, v in sysctls.items():
             commands.append(["sysctl", "-w", f"{k}={v}"])
@@ -253,9 +316,11 @@ class NetperfTuner:
         if knob == "congestion_control":
             return ["sysctl", "-w", f"net.ipv4.tcp_congestion_control={value}"]
         if knob == "tx_sched_layers":
+            devlink_caps = self._probe_devlink_params()
+            cmode = self._select_devlink_cmode(devlink_caps.get("tx_scheduling_layers", {}), "runtime")
             return [
                 "devlink", "dev", "param", "set", f"pci/{self.pci_bdf}",
-                "name", "tx_scheduling_layers", "value", str(value), "cmode", "runtime",
+                "name", "tx_scheduling_layers", "value", str(value), "cmode", cmode,
             ]
         raise ValueError(f"Unsupported sweep knob '{knob}'")
 
